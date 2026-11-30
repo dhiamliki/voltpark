@@ -7,7 +7,7 @@ spring:
       # session-service construise ses en-tetes Location avec l'adresse de la gateway.
       # La gateway ne les ajoute que pour les clients de ces adresses (expression reguliere) :
       # boucle locale et reseaux prives (machine hote vue depuis Docker).
-      trusted-proxies: ${GATEWAY_TRUSTED_PROXIES:127\.0\.0\.1|0:0:0:0:0:0:0:1|10\..*|172\.(1[6-9]|2[0-9]|3[01])\..*|192\.168\..*}
+      trusted-proxies: 127\.0\.0\.1|0:0:0:0:0:0:0:1|10\..*|172\.(1[6-9]|2[0-9]|3[01])\..*|192\.168\..*
       # Delais du client HTTP utilise pour appeler les services en aval
       httpclient:
         connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}

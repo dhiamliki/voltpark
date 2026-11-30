@@ -18,10 +18,10 @@ const TILE_ERRORS_BEFORE_FALLBACK = 4
  * VITE_MAP_TILES_URL et VITE_MAP_TILES_ATTRIBUTION.
  */
 const TILES_URL =
-  import.meta.env.VITE_MAP_TILES_URL ??
+  import.meta.env.VITE_MAP_TILES_URL ||
   'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'
 const TILES_ATTRIBUTION =
-  import.meta.env.VITE_MAP_TILES_ATTRIBUTION ?? 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Esri, HERE, Garmin, OpenStreetMap contributors'
+  import.meta.env.VITE_MAP_TILES_ATTRIBUTION || 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Esri, HERE, Garmin, OpenStreetMap contributors'
 /** Licence des donnees des stations (data/README.md). */
 const STATIONS_ATTRIBUTION =
   'Bornes : <a href="https://openchargemap.org">Open Charge Map</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)'

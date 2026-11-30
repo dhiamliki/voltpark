@@ -3,7 +3,7 @@
  * Les erreurs au format ProblemDetail (RFC 7807) deviennent des ApiError avec un message en francais.
  */
 
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1').replace(/\/+$/, '')
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1').replace(/\/+$/, '')
 
 /** Corps d'erreur renvoye par session-service et la gateway (application/problem+json). */
 export interface ProblemDetail {
@@ -123,9 +123,16 @@ export interface RequestOptions {
   signal?: AbortSignal
 }
 
+/**
+ * Delai maximal d'une requete : plus long que celui de la gateway (GATEWAY_RESPONSE_TIMEOUT, 10 s),
+ * pour que sa reponse 503 / 504 arrive avant. Le flux en direct (EventSource) n'est pas concerne.
+ */
+export const REQUEST_TIMEOUT_MS = 15_000
+
 /** Requete JSON vers l'API. Renvoie undefined pour 204 No Content. */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   let response: Response
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method: options.method ?? 'GET',
@@ -134,9 +141,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      signal: options.signal,
+      signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
     })
   } catch (error) {
+    if (timeout.aborted && !options.signal?.aborted) {
+      throw new ApiError(0, 'Le serveur ne répond pas (délai dépassé). Réessayez dans un instant.')
+    }
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw error
     }

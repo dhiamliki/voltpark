@@ -67,6 +67,8 @@ services:
       CHARGER_DB_PASSWORD: ${CHARGER_DB_PASSWORD}
       # simulateur de bornes (reseau interne uniquement)
       SIMULATOR_URL: ${SIMULATOR_URL:-http://charger-simulator:8084}
+      SIMULATOR_CONNECT_TIMEOUT_MS: ${SIMULATOR_CONNECT_TIMEOUT_MS:-1000}
+      SIMULATOR_READ_TIMEOUT_MS: ${SIMULATOR_READ_TIMEOUT_MS:-3000}
     ports:
       - "${CHARGER_GATEWAY_HOST_PORT:-8082}:8082"
     depends_on:
@@ -93,6 +95,7 @@ services:
       ENERGY_DB_URL: ${ENERGY_DB_URL}
       ENERGY_DB_USER: ${ENERGY_DB_USER}
       ENERGY_DB_PASSWORD: ${ENERGY_DB_PASSWORD}
+      ENERGY_LOG_LEVEL: ${ENERGY_LOG_LEVEL:-INFO}
     ports:
       - "${ENERGY_HOST_PORT:-8083}:8083"
       - "${ENERGY_GRPC_HOST_PORT:-9090}:9090"
@@ -119,6 +122,7 @@ services:
       CHARGER_GATEWAY_URL: ${CHARGER_GATEWAY_URL}
       ENERGY_GRPC_ADDRESS: ${ENERGY_GRPC_ADDRESS}
       ENERGY_GRPC_DEADLINE_MS: ${ENERGY_GRPC_DEADLINE_MS:-2000}
+      SESSION_LIVE_TIMEOUT_MS: ${SESSION_LIVE_TIMEOUT_MS:-900000}
     ports:
       - "${SESSION_HOST_PORT:-8081}:8081"
     depends_on:
@@ -145,8 +149,8 @@ services:
       SESSION_SERVICE_URL: ${SESSION_SERVICE_URL}
       GATEWAY_CONNECT_TIMEOUT_MS: ${GATEWAY_CONNECT_TIMEOUT_MS:-2000}
       GATEWAY_RESPONSE_TIMEOUT: ${GATEWAY_RESPONSE_TIMEOUT:-10s}
-      # par defaut : l'URL du frontend sur la machine hote
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:${FRONTEND_HOST_PORT:-3000}}
+      # par defaut : l'URL du frontend sur la machine hote et le serveur de developpement (npm run dev)
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:${FRONTEND_HOST_PORT:-3000},http://localhost:5173}
     ports:
       - "${GATEWAY_HOST_PORT:-8080}:8080"
     depends_on:
@@ -194,6 +198,9 @@ services:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:${GATEWAY_HOST_PORT:-8080}/api/v1}
         # meme acceleration que le simulateur : la duree de charge est affichee en temps simule
         VITE_SIMULATION_FACTOR: ${SIMULATOR_TIME_FACTOR:-60}
+        # fond de carte (vide : Esri World Light Gray)
+        VITE_MAP_TILES_URL: ${VITE_MAP_TILES_URL:-}
+        VITE_MAP_TILES_ATTRIBUTION: ${VITE_MAP_TILES_ATTRIBUTION:-}
     container_name: frontend
     ports:
       - "${FRONTEND_HOST_PORT:-3000}:3000"

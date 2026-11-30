@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:sch="http://voltpark.tn/charger/ws" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:tns="http://voltpark.tn/charger/ws" targetNamespace="http://voltpark.tn/charger/ws">
+  <wsdl:types>
+    <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified" targetNamespace="http://voltpark.tn/charger/ws">
+      <!-- Enums -->
+      <xs:simpleType name="RemoteStartStopStatus">
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="ACCEPTED"/>
+          <xs:enumeration value="REJECTED"/>
+        </xs:restriction>
+      </xs:simpleType>
+      <xs:simpleType name="ChargerStatus">
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="AVAILABLE"/>
+          <xs:enumeration value="OCCUPIED"/>
+          <xs:enumeration value="CHARGING"/>
+          <xs:enumeration value="FAULTED"/>
+          <xs:enumeration value="UNAVAILABLE"/>
+        </xs:restriction>
+      </xs:simpleType>
+      <!-- RemoteStartTransaction -->
+      <xs:element name="RemoteStartTransactionRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="chargerId" type="xs:string"/>
+            <xs:element default="1" minOccurs="0" name="connectorId" type="xs:int"/>
+            <xs:element name="idTag" type="xs:string"/>
+            <xs:element minOccurs="0" name="reservationId" type="xs:string"/>
+            <!-- identifiant de la session de charge (session-service), reutilise par la borne pour ses mesures -->
+            <xs:element minOccurs="0" name="sessionId" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="RemoteStartTransactionResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="status" type="tns:RemoteStartStopStatus"/>
+            <xs:element minOccurs="0" name="transactionId" type="xs:int"/>
+            <xs:element minOccurs="0" name="message" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!-- RemoteStopTransaction -->
+      <xs:element name="RemoteStopTransactionRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="chargerId" type="xs:string"/>
+            <xs:element name="transactionId" type="xs:int"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="RemoteStopTransactionResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="status" type="tns:RemoteStartStopStatus"/>
+            <xs:element minOccurs="0" name="message" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!-- GetChargerStatus -->
+      <xs:element name="GetChargerStatusRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="chargerId" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="GetChargerStatusResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="chargerId" type="xs:string"/>
+            <xs:element name="status" type="tns:ChargerStatus"/>
+            <xs:element minOccurs="0" name="errorCode" type="xs:string"/>
+            <xs:element minOccurs="0" name="currentTransactionId" type="xs:int"/>
+            <xs:element name="timestamp" type="xs:dateTime"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!-- Details des SOAP Faults.
+         Les noms finissent par "Detail" et non par "Fault" : DefaultWsdl11Definition cree un message
+         WSDL (et une operation) pour chaque element finissant par Request, Response ou Fault.
+         Avec "Fault", ces elements apparaissaient comme de fausses operations dans le WSDL. -->
+      <xs:element name="ChargerNotFoundDetail">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="errorCode" type="xs:string"/>
+            <xs:element name="message" type="xs:string"/>
+            <xs:element name="chargerId" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="ChargerOccupiedDetail">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="errorCode" type="xs:string"/>
+            <xs:element name="message" type="xs:string"/>
+            <xs:element name="chargerId" type="xs:string"/>
+            <xs:element minOccurs="0" name="currentTransactionId" type="xs:int"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="BadgeRefusedDetail">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="errorCode" type="xs:string"/>
+            <xs:element name="message" type="xs:string"/>
+            <xs:element name="idTag" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!-- RemoteStopTransaction avec un transactionId different de la transaction en cours -->
+      <xs:element name="InvalidTransactionDetail">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="errorCode" type="xs:string"/>
+            <xs:element name="message" type="xs:string"/>
+            <xs:element name="chargerId" type="xs:string"/>
+            <xs:element name="transactionId" type="xs:int"/>
+            <xs:element minOccurs="0" name="currentTransactionId" type="xs:int"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </wsdl:types>
+  <wsdl:message name="RemoteStartTransactionRequest">
+    <wsdl:part element="tns:RemoteStartTransactionRequest" name="RemoteStartTransactionRequest">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="RemoteStopTransactionRequest">
+    <wsdl:part element="tns:RemoteStopTransactionRequest" name="RemoteStopTransactionRequest">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="RemoteStopTransactionResponse">
+    <wsdl:part element="tns:RemoteStopTransactionResponse" name="RemoteStopTransactionResponse">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="GetChargerStatusResponse">
+    <wsdl:part element="tns:GetChargerStatusResponse" name="GetChargerStatusResponse">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="GetChargerStatusRequest">
+    <wsdl:part element="tns:GetChargerStatusRequest" name="GetChargerStatusRequest">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="RemoteStartTransactionResponse">
+    <wsdl:part element="tns:RemoteStartTransactionResponse" name="RemoteStartTransactionResponse">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:portType name="ChargerPort">
+    <wsdl:operation name="RemoteStartTransaction">
+      <wsdl:input message="tns:RemoteStartTransactionRequest" name="RemoteStartTransactionRequest">
+    </wsdl:input>
+      <wsdl:output message="tns:RemoteStartTransactionResponse" name="RemoteStartTransactionResponse">
+    </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="RemoteStopTransaction">
+      <wsdl:input message="tns:RemoteStopTransactionRequest" name="RemoteStopTransactionRequest">
+    </wsdl:input>
+      <wsdl:output message="tns:RemoteStopTransactionResponse" name="RemoteStopTransactionResponse">
+    </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="GetChargerStatus">
+      <wsdl:input message="tns:GetChargerStatusRequest" name="GetChargerStatusRequest">
+    </wsdl:input>
+      <wsdl:output message="tns:GetChargerStatusResponse" name="GetChargerStatusResponse">
+    </wsdl:output>
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="ChargerPortSoap11" type="tns:ChargerPort">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="RemoteStartTransaction">
+      <soap:operation soapAction=""/>
+      <wsdl:input name="RemoteStartTransactionRequest">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="RemoteStartTransactionResponse">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="RemoteStopTransaction">
+      <soap:operation soapAction=""/>
+      <wsdl:input name="RemoteStopTransactionRequest">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="RemoteStopTransactionResponse">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="GetChargerStatus">
+      <soap:operation soapAction=""/>
+      <wsdl:input name="GetChargerStatusRequest">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="GetChargerStatusResponse">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="ChargerPortService">
+    <wsdl:port binding="tns:ChargerPortSoap11" name="ChargerPortSoap11">
+      <soap:address location="http://localhost:8082/ws"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>
