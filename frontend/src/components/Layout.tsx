@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { CalendarDays, History, Map as MapIcon, Menu, Search, Settings, Users, X, Zap } from 'lucide-react'
+import { CalendarDays, FileText, History, Map as MapIcon, Search, Settings, UserRound, Zap } from 'lucide-react'
 import { pageMeta } from '../lib/pages'
 import { useCharge } from '../state/ChargeContext'
 import { useDriver } from '../state/DriverContext'
@@ -13,22 +12,32 @@ import { ICON_STROKE } from './ui'
 
 /** Le parcours principal : trouver une borne, charger, puis retrouver ses reservations et factures. */
 const NAV = [
-  { to: '/', label: 'Carte', short: 'Carte', icon: MapIcon, end: true },
-  { to: '/charge', label: 'Ma charge', short: 'Ma charge', icon: Zap },
-  { to: '/reservations', label: 'Réservations', short: 'Réserver', icon: CalendarDays },
-  { to: '/historique', label: 'Historique et factures', short: 'Historique', icon: History },
+  { to: '/', label: 'Carte', icon: MapIcon, end: true },
+  { to: '/charge', label: 'Ma charge', icon: Zap },
+  { to: '/reservations', label: 'Réservations', icon: CalendarDays },
+  { to: '/historique', label: 'Historique et factures', icon: History },
 ]
 
-export function Logo({ dark = false }: { dark?: boolean }) {
+/** Onglets du bas sur mobile (les reservations sont dans le menu du compte et la page Profil). */
+const TABS = [
+  { to: '/', label: 'Carte', icon: MapIcon, match: (p: string) => p === '/' },
+  { to: '/charge', label: 'Ma charge', icon: Zap, match: (p: string) => p.startsWith('/charge') },
+  { to: '/historique', label: 'Factures', icon: FileText, match: (p: string) => p.startsWith('/historique') || p.startsWith('/factures') },
+  { to: '/parametres', label: 'Profil', icon: UserRound, match: (p: string) => p.startsWith('/parametres') },
+]
+
+export function Logo({ dark = false, plain = false }: { dark?: boolean; plain?: boolean }) {
   return (
-    <span className={`logo ${dark ? 'logo--dark' : ''}`}>
-      <Zap size={24} strokeWidth={2} className="logo__bolt" fill="currentColor" aria-hidden />
+    <span className={`logo ${dark ? 'logo--dark' : ''} ${plain ? 'logo--plain' : ''}`}>
+      <span className="logo__mark" aria-hidden>
+        <Zap size={plain ? 24 : 18} strokeWidth={2} fill="currentColor" />
+      </span>
       <span>VoltPark</span>
     </span>
   )
 }
 
-/** Point vert sur "Ma charge" pendant une charge. */
+/** Point sur "Ma charge" pendant une charge (orange si le demarrage est en attente). */
 function ChargingDot() {
   const { current } = useCharge()
   if (!current) return null
@@ -40,24 +49,42 @@ function ChargingDot() {
   )
 }
 
-function Sidebar() {
+/**
+ * Barre laterale. Sur l'ecran d'accueil (aucun compte choisi), la navigation est affichee
+ * sans liens : elle devient active une fois le compte choisi.
+ */
+export function Sidebar({ inactive = false }: { inactive?: boolean }) {
   return (
     <aside className="sidebar">
       <Logo dark />
       <nav className="sidebar__nav" aria-label="Navigation principale">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className="nav-item">
-            <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden />
-            <span>{label}</span>
-            {to === '/charge' && <ChargingDot />}
-          </NavLink>
-        ))}
+        {NAV.map(({ to, label, icon: Icon, end }) =>
+          inactive ? (
+            <span key={to} className={`nav-item nav-item--static ${to === '/' ? 'active' : ''}`}>
+              <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden />
+              <span>{label}</span>
+            </span>
+          ) : (
+            <NavLink key={to} to={to} end={end} className="nav-item">
+              <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden />
+              <span>{label}</span>
+              {to === '/charge' && <ChargingDot />}
+            </NavLink>
+          ),
+        )}
       </nav>
       <div className="sidebar__bottom">
-        <NavLink to="/parametres" className="nav-item">
-          <Settings size={18} strokeWidth={ICON_STROKE} aria-hidden />
-          <span>Paramètres</span>
-        </NavLink>
+        {inactive ? (
+          <span className="nav-item nav-item--static">
+            <Settings size={18} strokeWidth={ICON_STROKE} aria-hidden />
+            <span>Paramètres</span>
+          </span>
+        ) : (
+          <NavLink to="/parametres" className="nav-item">
+            <Settings size={18} strokeWidth={ICON_STROKE} aria-hidden />
+            <span>Paramètres</span>
+          </NavLink>
+        )}
       </div>
     </aside>
   )
@@ -84,22 +111,15 @@ function SearchField() {
   )
 }
 
-/** Titre de la page et, en une ligne, a quoi elle sert. */
-function PageTitle() {
+function TopBar() {
   const { pathname } = useLocation()
   const meta = pageMeta(pathname)
   return (
-    <div className="topbar__title">
-      <h1>{meta.title}</h1>
-      <p className="muted">{meta.subtitle}</p>
-    </div>
-  )
-}
-
-function TopBar() {
-  return (
     <header className="topbar">
-      <PageTitle />
+      <div className="topbar__title">
+        <h1>{meta.title}</h1>
+        <p>{meta.subtitle}</p>
+      </div>
       <SearchField />
       <div className="topbar__actions">
         <NotificationBell />
@@ -109,61 +129,33 @@ function TopBar() {
   )
 }
 
-/** Mobile : logo + menu en haut, onglets en bas. */
+/** Mobile : logo, notifications et compte en haut ; onglets en bas. */
 function MobileHeader() {
-  const [open, setOpen] = useState(false)
-  const { selectDriver } = useDriver()
-  const close = () => setOpen(false)
   return (
     <header className="mobile-header">
-      <Logo />
-      <button type="button" className="icon-button" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {open ? <X size={22} strokeWidth={ICON_STROKE} /> : <Menu size={22} strokeWidth={ICON_STROKE} />}
-      </button>
-      {open && (
-        <div className="mobile-menu">
-          <SearchField />
-          <nav aria-label="Menu">
-            {NAV.map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} className="mobile-menu__item" onClick={close}>
-                <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden />
-                {label}
-              </NavLink>
-            ))}
-            <NavLink to="/parametres" className="mobile-menu__item" onClick={close}>
-              <Settings size={18} strokeWidth={ICON_STROKE} aria-hidden />
-              Paramètres
-            </NavLink>
-            <button
-              type="button"
-              className="mobile-menu__item"
-              onClick={() => {
-                close()
-                selectDriver(null)
-              }}
-            >
-              <Users size={18} strokeWidth={ICON_STROKE} aria-hidden />
-              Changer de compte
-            </button>
-          </nav>
-        </div>
-      )}
+      <Logo plain />
+      <NotificationBell />
+      <DriverMenu compact />
     </header>
   )
 }
 
 function TabBar() {
+  const { pathname } = useLocation()
   return (
     <nav className="tabbar" aria-label="Onglets">
-      {NAV.map(({ to, short, icon: Icon, end }) => (
-        <NavLink key={to} to={to} end={end} className="tabbar__item">
-          <span className="tabbar__icon">
-            <Icon size={22} strokeWidth={ICON_STROKE} aria-hidden />
-            {to === '/charge' && <ChargingDot />}
-          </span>
-          <span>{short}</span>
-        </NavLink>
-      ))}
+      {TABS.map(({ to, label, icon: Icon, match }) => {
+        const active = match(pathname)
+        return (
+          <NavLink key={to} to={to} className={`tabbar__item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
+            <span className="tabbar__icon">
+              <Icon size={22} strokeWidth={active ? 2.25 : ICON_STROKE} aria-hidden />
+              {to === '/charge' && <ChargingDot />}
+            </span>
+            <span>{label}</span>
+          </NavLink>
+        )
+      })}
     </nav>
   )
 }

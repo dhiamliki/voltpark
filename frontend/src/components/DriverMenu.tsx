@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { History, Settings, Users } from 'lucide-react'
+import { CalendarDays, ChevronDown, History, Settings, Users } from 'lucide-react'
 import { initials } from '../lib/format'
 import { useDriver } from '../state/DriverContext'
 import { ICON_STROKE } from './ui'
 
-/** Avatar du compte (initiales) : nom et badge, Historique, Parametres et "Changer de compte". */
-export function DriverMenu() {
+/** Avatar du compte (initiales) : nom et badge, Reservations, Historique, Parametres et "Changer de compte". */
+export function DriverMenu({ compact = false }: { compact?: boolean }) {
   const { driver, selectDriver } = useDriver()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -25,33 +25,39 @@ export function DriverMenu() {
     }
   }, [open])
 
+  const items = [
+    { to: '/reservations', label: 'Réservations', icon: CalendarDays },
+    { to: '/historique', label: 'Historique et factures', icon: History },
+    { to: '/parametres', label: 'Paramètres', icon: Settings },
+  ]
+
   return (
     <div className="driver-menu" ref={ref}>
       <button
         type="button"
-        className="avatar"
+        className="driver-menu__button"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={driver ? `Compte : ${driver.name}` : 'Compte'}
         onClick={() => setOpen((o) => !o)}
       >
-        {initials(driver?.name)}
+        <span className={`avatar ${compact ? 'avatar--small' : ''}`}>{initials(driver?.name)}</span>
+        {!compact && <ChevronDown size={18} strokeWidth={ICON_STROKE} aria-hidden />}
       </button>
       {open && (
         <div className="popover driver-menu__panel" role="menu">
           <div className="driver-menu__who">
             <span className="avatar avatar--small">{initials(driver?.name)}</span>
-            <span className="driver-list__text">
+            <span>
               <strong>{driver?.name}</strong>
               <span className="muted">Badge {driver?.badgeId}</span>
             </span>
           </div>
-          <Link to="/historique" role="menuitem" className="driver-menu__item" onClick={() => setOpen(false)}>
-            <History size={16} strokeWidth={ICON_STROKE} aria-hidden /> Historique et factures
-          </Link>
-          <Link to="/parametres" role="menuitem" className="driver-menu__item" onClick={() => setOpen(false)}>
-            <Settings size={16} strokeWidth={ICON_STROKE} aria-hidden /> Paramètres
-          </Link>
+          {items.map(({ to, label, icon: Icon }) => (
+            <Link key={to} to={to} role="menuitem" className="driver-menu__item" onClick={() => setOpen(false)}>
+              <Icon size={16} strokeWidth={ICON_STROKE} aria-hidden /> {label}
+            </Link>
+          ))}
           <button
             type="button"
             role="menuitem"
