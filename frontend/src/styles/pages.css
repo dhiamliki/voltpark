@@ -317,11 +317,6 @@
   font-family: var(--font);
 }
 
-/* fond OpenStreetMap adouci : couleurs plus calmes sous les epingles */
-.map .leaflet-tile-pane {
-  filter: saturate(0.6) brightness(1.03) contrast(0.95);
-}
-
 .map .leaflet-control-attribution {
   background: var(--surface);
   border-radius: 6px 0 0 0;
@@ -1795,6 +1790,11 @@
   .map-page__map > .map-page__fallback {
     height: 56vh;
     min-height: 320px;
+  }
+
+  /* l'attribution du fond de carte tient sur deux lignes : la legende passe au-dessus */
+  .map-legend {
+    bottom: 52px;
   }
 
   .map-filters {

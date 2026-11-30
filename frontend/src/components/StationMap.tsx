@@ -13,12 +13,15 @@ const TUNIS: [number, number] = [36.8065, 10.1815]
 const TILE_ERRORS_BEFORE_FALLBACK = 4
 
 /**
- * Fond de carte OpenStreetMap (sans cle d'API), adouci en CSS pour rester calme sous les epingles.
- * Une autre source peut etre choisie au build avec VITE_MAP_TILES_URL et VITE_MAP_TILES_ATTRIBUTION.
+ * Fond de carte clair et sobre, noms de lieux en alphabet latin, sans cle d'API :
+ * Esri World Light Gray Canvas. Une autre source peut etre choisie au build avec
+ * VITE_MAP_TILES_URL et VITE_MAP_TILES_ATTRIBUTION.
  */
-const TILES_URL = import.meta.env.VITE_MAP_TILES_URL ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const TILES_URL =
+  import.meta.env.VITE_MAP_TILES_URL ??
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'
 const TILES_ATTRIBUTION =
-  import.meta.env.VITE_MAP_TILES_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  import.meta.env.VITE_MAP_TILES_ATTRIBUTION ?? 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Esri, HERE, Garmin, OpenStreetMap contributors'
 /** Licence des donnees des stations (data/README.md). */
 const STATIONS_ATTRIBUTION =
   'Bornes : <a href="https://openchargemap.org">Open Charge Map</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)'
@@ -302,7 +305,7 @@ export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, on
         <TileLayer
           attribution={`${TILES_ATTRIBUTION} | ${STATIONS_ATTRIBUTION}`}
           url={TILES_URL}
-          maxZoom={18}
+          maxZoom={16}
           eventHandlers={{
             tileload: () => setTiles((t) => (t.loaded > 0 ? t : { ...t, loaded: 1 })),
             tileerror: () => setTiles((t) => ({ ...t, failed: t.failed + 1 })),
