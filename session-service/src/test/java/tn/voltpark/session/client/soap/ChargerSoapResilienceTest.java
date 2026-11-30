@@ -119,7 +119,7 @@ class ChargerSoapResilienceTest {
     @Test
     void soapFaultBecomesBusinessExceptionAndIsNotRetried() throws Exception {
         when(webServiceTemplate.marshalSendAndReceive(any()))
-                .thenThrow(soapFault("BadgeRefusedDetail", "BADGE_REFUSED", "Badge refuse: TAG-BLOCKED"));
+                .thenThrow(soapFault("BadgeRefusedDetail", "BADGE_REFUSED", "Badge refusé: TAG-BLOCKED"));
 
         assertThatThrownBy(() -> client.remoteStartTransaction("CP-460375-1", 1, "TAG-BLOCKED", null, "s-1"))
                 .isInstanceOfSatisfying(ChargerFaultException.class, e -> {
@@ -138,7 +138,7 @@ class ChargerSoapResilienceTest {
     void faultCodesMapToHttpStatuses() throws Exception {
         when(webServiceTemplate.marshalSendAndReceive(any()))
                 .thenThrow(soapFault("ChargerNotFoundDetail", "CHARGER_NOT_FOUND", "Borne inconnue"))
-                .thenThrow(soapFault("ChargerOccupiedDetail", "CHARGER_OCCUPIED", "Borne occupee"));
+                .thenThrow(soapFault("ChargerOccupiedDetail", "CHARGER_OCCUPIED", "Borne occupée"));
 
         assertThatThrownBy(() -> client.remoteStartTransaction("X", 1, "TAG-001", null, "s"))
                 .isInstanceOfSatisfying(ChargerFaultException.class,
@@ -177,7 +177,7 @@ class ChargerSoapResilienceTest {
     @Test
     void blockedBadgeGives403WithoutPendingSessionNorOpenCircuit() throws Exception {
         when(webServiceTemplate.marshalSendAndReceive(any()))
-                .thenThrow(soapFault("BadgeRefusedDetail", "BADGE_REFUSED", "Badge refuse: TAG-BLOCKED"));
+                .thenThrow(soapFault("BadgeRefusedDetail", "BADGE_REFUSED", "Badge refusé: TAG-BLOCKED"));
         long sessionsBefore = sessionRepository.count();
 
         for (int i = 0; i < 3; i++) {
@@ -267,7 +267,7 @@ class ChargerSoapResilienceTest {
         circuit.reset();
         reset(webServiceTemplate);
         when(webServiceTemplate.marshalSendAndReceive(any()))
-                .thenThrow(soapFault("ChargerOccupiedDetail", "CHARGER_OCCUPIED", "Borne occupee"));
+                .thenThrow(soapFault("ChargerOccupiedDetail", "CHARGER_OCCUPIED", "Borne occupée"));
         mvc.perform(post("/api/v1/sessions/{id}/start-attempts", id))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("CHARGER_OCCUPIED"));

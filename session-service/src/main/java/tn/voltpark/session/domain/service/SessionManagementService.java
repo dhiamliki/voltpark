@@ -94,7 +94,7 @@ public class SessionManagementService {
         }
         if (charger.getStatus() == Charger.ChargerStatus.CHARGING
                 || charger.getStatus() == Charger.ChargerStatus.OCCUPIED) {
-            throw new InvalidSessionStateException("La borne " + charger.getId() + " est deja utilisee par une autre session");
+            throw new InvalidSessionStateException("La borne " + charger.getId() + " est déjà utilisée par une autre session");
         }
 
         Reservation reservation = null;
@@ -124,7 +124,7 @@ public class SessionManagementService {
             charger.setStatus(Charger.ChargerStatus.OCCUPIED);
             log.warn("Session {} set to PENDING_START due to SOAP gateway fallback: {}", session.getId(), soapResult.message());
         } else {
-            throw new InvalidSessionStateException("Demarrage refuse par la borne: " + soapResult.message());
+            throw new InvalidSessionStateException("Démarrage refusé par la borne: " + soapResult.message());
         }
 
         chargerRepository.save(charger);
@@ -136,7 +136,7 @@ public class SessionManagementService {
     private void checkWalkIn(Driver driver, Charger charger) {
         switch (charger.getStatus()) {
             case OCCUPIED, CHARGING -> throw new ChargerUnavailableException(ChargerUnavailableException.OCCUPIED,
-                    "La borne " + charger.getId() + " est occupee. Choisissez une autre borne de la station.");
+                    "La borne " + charger.getId() + " est occupée. Choisissez une autre borne de la station.");
             case FAULTED, UNAVAILABLE -> throw new ChargerUnavailableException(ChargerUnavailableException.OUT_OF_SERVICE,
                     "La borne " + charger.getId() + " est hors service.");
             default -> {
@@ -148,7 +148,7 @@ public class SessionManagementService {
                 .min(Comparator.comparing(Reservation::getStartTime))
                 .ifPresent(r -> {
                     throw new ChargerUnavailableException(ChargerUnavailableException.RESERVED,
-                            "La borne " + charger.getId() + " est reservee par un autre conducteur a partir de "
+                            "La borne " + charger.getId() + " est réservée par un autre conducteur à partir de "
                                     + HOUR.format(r.getStartTime().atZone(TUNIS)) + ". Choisissez une autre borne.");
                 });
     }
@@ -164,7 +164,7 @@ public class SessionManagementService {
         ChargingSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Session de charge", sessionId));
         if (session.getStatus() != ChargingSession.SessionStatus.PENDING_START) {
-            throw new InvalidSessionStateException("La session " + sessionId + " n'est pas en attente de demarrage ("
+            throw new InvalidSessionStateException("La session " + sessionId + " n'est pas en attente de démarrage ("
                     + session.getStatus() + ")");
         }
         Charger charger = chargerRepository.findById(session.getChargerId())
@@ -187,7 +187,7 @@ public class SessionManagementService {
         }
         if (!soapResult.accepted()) {
             markFailed(session, charger);
-            throw new InvalidSessionStateException("Demarrage refuse par la borne: " + soapResult.message());
+            throw new InvalidSessionStateException("Démarrage refusé par la borne: " + soapResult.message());
         }
 
         markActive(session, charger, reservation, soapResult.transactionId());
@@ -235,7 +235,7 @@ public class SessionManagementService {
                 session.getStatus() == ChargingSession.SessionStatus.STOPPED ||
                 session.getStatus() == ChargingSession.SessionStatus.FAILED ||
                 session.getStatus() == ChargingSession.SessionStatus.CANCELLED) {
-            throw new InvalidSessionStateException("La session " + sessionId + " est deja cloturee");
+            throw new InvalidSessionStateException("La session " + sessionId + " est déjà clôturée");
         }
 
         Charger charger = chargerRepository.findById(session.getChargerId())
@@ -368,7 +368,7 @@ public class SessionManagementService {
         // NOT_FOUND -> EnergyDataNotFoundException (404)
         SessionEnergy energy = energyGrpcClient.getSessionEnergy(session.getId());
         if (energy == null) {
-            throw new EnergyUnavailableException("energy-service indisponible, reessayer plus tard");
+            throw new EnergyUnavailableException("energy-service indisponible, réessayer plus tard");
         }
 
         BigDecimal totalEnergy = BigDecimal.valueOf(energy.getTotalEnergyKwh());

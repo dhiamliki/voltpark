@@ -19,6 +19,6 @@ public record DriverRequest(
         @Size(max = 50, message = "Le badge RFID fait au plus 50 caracteres")
         String badgeId,
 
-        @Pattern(regexp = "^\\+?[0-9 ]{6,20}$", message = "Numero de telephone invalide (ex: +216 20 123 456)")
+        @Pattern(regexp = "^\\+?[0-9 ]{6,20}$", message = "Numéro de téléphone invalide (ex: +216 20 123 456)")
         String phoneNumber
 ) {}

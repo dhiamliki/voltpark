@@ -54,7 +54,7 @@ describe('Ma charge', () => {
       if (url.includes('/sessions?driverId=2')) return json([pendingSession])
       if (method === 'POST' && url.endsWith('/sessions/pending-1/start-attempts')) {
         return json(
-          { type: 'https://voltpark.tn/errors/charger-fault', status: 403, detail: 'Badge refuse', errorCode: 'BADGE_REFUSED' },
+          { type: 'https://voltpark.tn/errors/charger-fault', status: 403, detail: 'Badge refusé', errorCode: 'BADGE_REFUSED' },
           403,
           { 'X-Request-Id': 'abcdef12-3456' },
         )

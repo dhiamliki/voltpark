@@ -44,7 +44,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ResourceConflictException.class)
     public ProblemDetail handleResourceConflict(ResourceConflictException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
-        problem.setTitle("Ressource deja existante");
+        problem.setTitle("Ressource déjà existante");
         problem.setType(URI.create("https://voltpark.tn/errors/conflict"));
         problem.setProperty("timestamp", Instant.now());
         return problem;
@@ -73,7 +73,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidSessionStateException.class)
     public ProblemDetail handleInvalidSessionState(InvalidSessionStateException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
-        problem.setTitle("Etat de session invalide");
+        problem.setTitle("État de session invalide");
         problem.setType(URI.create("https://voltpark.tn/errors/invalid-session-state"));
         problem.setProperty("timestamp", Instant.now());
         return problem;
@@ -83,7 +83,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ChargerFaultException.class)
     public ProblemDetail handleChargerFault(ChargerFaultException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
-        problem.setTitle("Demarrage refuse par la borne (SOAP Fault)");
+        problem.setTitle("Démarrage refusé par la borne (SOAP Fault)");
         problem.setType(URI.create("https://voltpark.tn/errors/charger-fault"));
         problem.setProperty("errorCode", ex.getErrorCode());
         problem.setProperty("timestamp", Instant.now());
@@ -103,7 +103,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(EnergyUnavailableException.class)
     public ProblemDetail handleEnergyUnavailable(EnergyUnavailableException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
-        problem.setTitle("Service energie indisponible (gRPC)");
+        problem.setTitle("Service énergie indisponible (gRPC)");
         problem.setType(URI.create("https://voltpark.tn/errors/energy-unavailable"));
         problem.setProperty("timestamp", Instant.now());
         return problem;
@@ -115,7 +115,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                                                   HttpHeaders headers,
                                                                   HttpStatusCode status,
                                                                   WebRequest request) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Donnees de requete invalides");
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Données de requête invalides");
         problem.setTitle("Erreur de validation");
         problem.setType(URI.create("https://voltpark.tn/errors/validation-error"));
         problem.setProperty("timestamp", Instant.now());
@@ -142,7 +142,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
-        problem.setTitle("Requete invalide");
+        problem.setTitle("Requête invalide");
         problem.setType(URI.create("https://voltpark.tn/errors/bad-request"));
         problem.setProperty("timestamp", Instant.now());
         return problem;

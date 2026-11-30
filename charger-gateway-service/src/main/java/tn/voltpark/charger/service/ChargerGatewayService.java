@@ -47,7 +47,7 @@ public class ChargerGatewayService {
             throw new BadgeRefusedException(request.getIdTag(), "Badge non reconnu");
         }
         if (!badge.isActive()) {
-            throw new BadgeRefusedException(request.getIdTag(), "Badge desactive ou bloque");
+            throw new BadgeRefusedException(request.getIdTag(), "Badge désactivé ou bloqué");
         }
 
         // 2. Verification de la borne
@@ -78,7 +78,7 @@ public class ChargerGatewayService {
         RemoteStartTransactionResponse response = new RemoteStartTransactionResponse();
         response.setStatus(RemoteStartStopStatus.ACCEPTED);
         response.setTransactionId(txId);
-        response.setMessage("Transaction demarree avec succes sur la borne " + charger.getChargerId());
+        response.setMessage("Transaction démarrée avec succès sur la borne " + charger.getChargerId());
         return response;
     }
 
@@ -114,7 +114,7 @@ public class ChargerGatewayService {
 
         RemoteStopTransactionResponse response = new RemoteStopTransactionResponse();
         response.setStatus(RemoteStartStopStatus.ACCEPTED);
-        response.setMessage("Transaction " + request.getTransactionId() + " arretee avec succes sur la borne " + charger.getChargerId());
+        response.setMessage("Transaction " + request.getTransactionId() + " arrêtée avec succès sur la borne " + charger.getChargerId());
         return response;
     }
 

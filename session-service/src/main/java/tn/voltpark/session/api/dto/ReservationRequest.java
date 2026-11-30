@@ -9,17 +9,17 @@ import java.time.Instant;
 
 public record ReservationRequest(
         @NotNull(message = "L'ID du conducteur est obligatoire")
-        @Positive(message = "L'ID du conducteur doit etre positif")
+        @Positive(message = "L'ID du conducteur doit être positif")
         Long driverId,
 
         @NotBlank(message = "L'ID de la borne est obligatoire")
         String chargerId,
 
-        @NotNull(message = "L'heure de debut est obligatoire")
-        @FutureOrPresent(message = "L'heure de debut ne peut pas etre dans le passe")
+        @NotNull(message = "L'heure de début est obligatoire")
+        @FutureOrPresent(message = "L'heure de début ne peut pas être dans le passé")
         Instant startTime,
 
         @NotNull(message = "L'heure de fin est obligatoire")
-        @Future(message = "L'heure de fin doit etre dans le futur")
+        @Future(message = "L'heure de fin doit être dans le futur")
         Instant endTime
 ) {}

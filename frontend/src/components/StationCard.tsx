@@ -85,7 +85,7 @@ export const StationCard = forwardRef<HTMLElement, {
           </div>
         </dl>
 
-        <h3 className="station-card__subtitle">Chargeurs</h3>
+        <h3 className="station-card__subtitle">Bornes</h3>
         <ul className="charger-rows" aria-label="Bornes de la station">
           {sortedChargers(station).map((charger) => {
             const mine = charger.id === myChargerId

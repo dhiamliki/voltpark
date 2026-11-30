@@ -5,7 +5,7 @@ public class BadgeRefusedException extends RuntimeException {
     private final String reason;
 
     public BadgeRefusedException(String idTag, String reason) {
-        super("Badge refuse: " + idTag + " (" + reason + ")");
+        super("Badge refusé: " + idTag + " (" + reason + ")");
         this.idTag = idTag;
         this.reason = reason;
     }
