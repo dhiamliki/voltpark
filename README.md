@@ -48,10 +48,10 @@ Il n'y a pas de mot de passe : on choisit un compte sur l'écran d'accueil (il e
 
 | Conducteur | Badge | Comportement |
 |---|---|---|
-| Rafaa Aloui | `TAG-001` | autorisé |
-| Dhia Mliki | `TAG-002` | autorisé (utilisé par les scripts de démonstration) |
-| Sarra Ben Ali | `TAG-003` | autorisé |
-| Youssef Trabelsi | `TAG-BLOCKED` | **refusé par les bornes** : SOAP Fault `BADGE_REFUSED`, réponse 403, « Badge refusé » dans l'application |
+| Amine Gharbi | `TAG-001` | autorisé |
+| Leila Hamdi | `TAG-002` | autorisé (utilisé par les scripts de démonstration) |
+| Karim Jaziri | `TAG-003` | autorisé |
+| Nour Chaabane | `TAG-BLOCKED` | **refusé par les bornes** : SOAP Fault `BADGE_REFUSED`, réponse 403, « Badge refusé » dans l'application |
 
 ## Architecture
 

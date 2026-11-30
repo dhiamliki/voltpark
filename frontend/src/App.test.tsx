@@ -28,7 +28,7 @@ describe('parcours', () => {
     renderApp()
 
     expect(screen.getByRole('heading', { name: 'Bienvenue sur VoltPark' })).toBeInTheDocument()
-    await userEvent.click(await screen.findByRole('button', { name: /Dhia Mliki/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Leila Hamdi/ }))
 
     expect(localStorage.getItem('voltpark.driverId')).toBe('2')
     expect(screen.getAllByRole('link', { name: /Historique et factures/ }).length).toBeGreaterThan(0)

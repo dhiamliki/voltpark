@@ -78,7 +78,7 @@ public class DataInitializer implements CommandLineRunner {
                                int minutes, String energyKwh, String peakShare) {
     }
 
-    // conducteurs : index 0 = Rafaa (TAG-001), 1 = Dhia (TAG-002), 2 = Sarra (TAG-003)
+    // conducteurs : index 0 = Amine (TAG-001), 1 = Leila (TAG-002), 2 = Karim (TAG-003)
     private static final List<HistorySeed> HISTORY = List.of(
             new HistorySeed(1, "CP-460375-1", 6, 8, 40, 55, "28.400", "1.00"),   // Shell Sidi Khelifa (A1)
             new HistorySeed(1, "CP-175677-2", 5, 18, 15, 70, "31.200", "1.00"),  // TotalEnergies L'Aouina
@@ -123,11 +123,11 @@ public class DataInitializer implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         if (driverRepository.count() == 0) {
-            driverRepository.save(new Driver("Rafaa Aloui", "rafaa@voltpark.tn", "TAG-001", "+216 20 123 456"));
-            driverRepository.save(new Driver("Dhia Mliki", "dhia@voltpark.tn", "TAG-002", "+216 21 654 321"));
-            driverRepository.save(new Driver("Sarra Ben Ali", "sarra@voltpark.tn", "TAG-003", "+216 22 111 222"));
+            driverRepository.save(new Driver("Amine Gharbi", "amine.gharbi@voltpark.tn", "TAG-001", "+216 20 123 456"));
+            driverRepository.save(new Driver("Leila Hamdi", "leila.hamdi@voltpark.tn", "TAG-002", "+216 21 654 321"));
+            driverRepository.save(new Driver("Karim Jaziri", "karim.jaziri@voltpark.tn", "TAG-003", "+216 22 111 222"));
             // badge bloque par la passerelle des bornes : demonstration du refus (403)
-            driverRepository.save(new Driver("Youssef Trabelsi", "youssef@voltpark.tn", "TAG-BLOCKED", "+216 23 333 444"));
+            driverRepository.save(new Driver("Nour Chaabane", "nour.chaabane@voltpark.tn", "TAG-BLOCKED", "+216 23 333 444"));
             log.info("Preloaded default drivers in session-service");
         }
 

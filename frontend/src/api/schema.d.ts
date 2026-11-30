@@ -974,11 +974,11 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         DriverRequest: {
-            /** @example Rafaa Aloui */
+            /** @example Amine Gharbi */
             name: string;
             /**
              * Format: email
-             * @example rafaa@voltpark.tn
+             * @example amine.gharbi@voltpark.tn
              */
             email: string;
             /** @example TAG-001 */
@@ -992,9 +992,9 @@ export interface components {
              * @example 1
              */
             id?: number;
-            /** @example Rafaa Aloui */
+            /** @example Amine Gharbi */
             name?: string;
-            /** @example rafaa@voltpark.tn */
+            /** @example amine.gharbi@voltpark.tn */
             email?: string;
             /** @example TAG-001 */
             badgeId?: string;
