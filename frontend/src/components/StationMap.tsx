@@ -1,61 +1,71 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
-import { ChevronRight, LocateFixed, Minus, Plus } from 'lucide-react'
+import { ChevronRight, Minus, Navigation, Plus } from 'lucide-react'
 import type { Station } from '../api/voltpark'
 import { shortName } from '../lib/format'
 import { A1_PATH } from '../lib/regions'
-import { stationCounts, stationTone } from '../lib/status'
-import { ICON_STROKE, StatusDot } from './ui'
+import { stationCounts, stationState, type ChargerState } from '../lib/status'
+import { ICON_STROKE } from './ui'
 
 const TUNIS: [number, number] = [36.8065, 10.1815]
 /** Nombre d'erreurs de tuiles sans aucune tuile chargee avant de passer a la liste (hors ligne). */
 const TILE_ERRORS_BEFORE_FALLBACK = 4
 
 /**
- * Fond de carte clair et sobre, sans cle d'API : Esri World Light Gray Canvas.
- * (CARTO Positron demande desormais une cle.) Une autre source peut etre choisie au build
- * avec VITE_MAP_TILES_URL et VITE_MAP_TILES_ATTRIBUTION.
+ * Fond de carte OpenStreetMap (sans cle d'API), adouci en CSS pour rester calme sous les epingles.
+ * Une autre source peut etre choisie au build avec VITE_MAP_TILES_URL et VITE_MAP_TILES_ATTRIBUTION.
  */
-const TILES_URL =
-  import.meta.env.VITE_MAP_TILES_URL ??
-  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+const TILES_URL = import.meta.env.VITE_MAP_TILES_URL ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const TILES_ATTRIBUTION =
-  import.meta.env.VITE_MAP_TILES_ATTRIBUTION ?? 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Esri, HERE, Garmin, OpenStreetMap contributors'
-/** Vert sauge du theme (--accent) : couleur du trace de l'A1. */
-const A1_COLOR = '#718875'
+  import.meta.env.VITE_MAP_TILES_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 /** Licence des donnees des stations (data/README.md). */
 const STATIONS_ATTRIBUTION =
   'Bornes : <a href="https://openchargemap.org">Open Charge Map</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)'
 
 /** Distance minimale (px) entre deux epingles ; plus proches, elles sont ecartees en cercle. */
-const MIN_PIN_DISTANCE = 42
+const MIN_PIN_DISTANCE = 40
 
 type Offsets = Map<number | undefined, [number, number]>
 
-/** Eclair de l'icone lucide "zap" (meme trace que dans le reste de l'interface). */
-const BOLT_SVG =
-  '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>'
+/** Icones des epingles (traces lucide) : eclair = libre, horloge = occupee, croix = hors service. */
+const PIN_ICONS: Record<ChargerState, string> = {
+  available:
+    '<path fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  occupied:
+    '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>',
+  out: '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+}
 
-/**
- * Epingle sombre avec un eclair (couleur accent si selectionnee) et une pastille :
- * nombre de bornes disponibles, colore selon la disponibilite de la station.
- */
+const PIN_LABELS: Record<ChargerState, string> = {
+  available: 'Borne libre',
+  occupied: 'Toutes occupées',
+  out: 'Hors service',
+}
+
+function pinMarkup(state: ChargerState) {
+  return (
+    `<svg class="pin__shape" viewBox="0 0 32 42" aria-hidden="true"><path d="M16 41C16 41 30 25.6 30 15A14 14 0 0 0 2 15C2 25.6 16 41 16 41Z"/></svg>` +
+    `<span class="pin__icon"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">${PIN_ICONS[state]}</svg></span>`
+  )
+}
+
+/** Epingle : couleur et icone selon l'etat de la station ; l'epingle choisie est plus grande, couleur accent. */
 function pinIcon(station: Station, selected: boolean, offset: [number, number] = [0, 0]): L.DivIcon {
-  const { available } = stationCounts(station)
-  const tone = stationTone(station)
+  const state = stationState(station)
   const [dx, dy] = offset
   return L.divIcon({
-    className: `pin ${selected ? 'pin--selected' : ''}`,
-    html:
-      `<svg class="pin__shape" viewBox="0 0 32 42" aria-hidden="true"><path d="M16 41C16 41 30 25.6 30 15A14 14 0 0 0 2 15C2 25.6 16 41 16 41Z"/></svg>` +
-      `<span class="pin__bolt">${BOLT_SVG}</span>` +
-      `<span class="pin__count pin__count--${tone}">${available}</span>`,
-    iconSize: selected ? [38, 50] : [32, 42],
-    iconAnchor: selected ? [19 - dx, 49 - dy] : [16 - dx, 41 - dy],
-    popupAnchor: [dx, (selected ? -46 : -38) + dy],
+    className: `pin pin--${state} ${selected ? 'pin--selected' : ''}`,
+    html: pinMarkup(state),
+    iconSize: selected ? [40, 52] : [32, 42],
+    iconAnchor: selected ? [20 - dx, 51 - dy] : [16 - dx, 41 - dy],
+    popupAnchor: [dx, (selected ? -48 : -38) + dy],
   })
 }
+
+/** Panneaux "A1" poses le long du trace de l'autoroute. */
+const A1_SHIELD = L.divIcon({ className: 'a1-shield', html: 'A1', iconSize: [26, 18], iconAnchor: [13, 9] })
+const A1_SHIELD_POINTS = [0.2, 0.5, 0.8].map((f) => A1_PATH[Math.round(f * (A1_PATH.length - 1))])
 
 /**
  * Ecarte les epingles qui se chevauchent au niveau de zoom courant : chaque groupe d'epingles
@@ -78,7 +88,7 @@ function Declutter({ stations, onChange }: { stations: Station[]; onChange: (off
         groups.push([point, ...near.flat()])
       }
 
-      // chaque groupe est dispose en cercle ; si deux epingles se gênent encore, on fusionne leurs groupes
+      // chaque groupe est dispose en cercle ; si deux epingles se genent encore, on fusionne leurs groupes
       const layout = () => {
         const placed: Array<{ id: number | undefined; x: number; y: number; group: number }> = []
         groups.forEach((group, index) => {
@@ -132,11 +142,11 @@ function Declutter({ stations, onChange }: { stations: Station[]; onChange: (off
 
 /**
  * Au chargement (et quand la liste change), la carte montre toutes les stations, ou tout le
- * corridor de l'A1 avec le filtre "Autoroute A1".
- * Si la zone de la carte change de taille (panneau du bas charge ensuite), on recadre,
+ * corridor de l'A1 avec le filtre "Autoroute A1". Une marge en haut laisse la place a la carte
+ * "Prochaine etape" et aux filtres poses sur la carte. Si la zone change de taille, on recadre,
  * tant que l'utilisateur n'a pas deplace ou zoome la carte lui-meme.
  */
-function FitStations({ stations, corridor }: { stations: Station[]; corridor?: [number, number][] }) {
+function FitStations({ stations, corridor, topInset }: { stations: Station[]; corridor?: [number, number][]; topInset: number }) {
   const map = useMap()
   const key = (corridor ? 'corridor:' : '') + stations.map((s) => s.id).join(',')
   useEffect(() => {
@@ -151,8 +161,8 @@ function FitStations({ stations, corridor }: { stations: Station[]; corridor?: [
           .map((s) => [s.latitude, s.longitude] as [number, number])
       fitting = true
       map.invalidateSize()
-      if (coords.length > 1) // marge plus grande en haut : la legende y est posee
-        map.fitBounds(coords, { paddingTopLeft: [64, 96], paddingBottomRight: [64, 48], maxZoom: 14, animate: false })
+      if (coords.length > 1)
+        map.fitBounds(coords, { paddingTopLeft: [48, topInset], paddingBottomRight: [72, 48], maxZoom: 14, animate: false })
       else if (coords.length === 1) map.setView(coords[0], 14, { animate: false })
       fitting = false
     }
@@ -172,7 +182,7 @@ function FitStations({ stations, corridor }: { stations: Station[]; corridor?: [
   return null
 }
 
-/** Boutons ronds flottants comme dans la maquette : localisation, zoom avant et arriere. */
+/** Boutons flottants en bas a droite : zoom avant, zoom arriere, puis "me localiser". */
 function MapControls({ onLocated }: { onLocated: (position: [number, number]) => void }) {
   const map = useMap()
   const [busy, setBusy] = useState(false)
@@ -185,9 +195,17 @@ function MapControls({ onLocated }: { onLocated: (position: [number, number]) =>
 
   return (
     <div className="map-controls" ref={ref}>
+      <div className="map-zoom">
+        <button type="button" className="map-button" aria-label="Zoom avant" onClick={() => map.zoomIn()}>
+          <Plus size={20} strokeWidth={ICON_STROKE} />
+        </button>
+        <button type="button" className="map-button" aria-label="Zoom arrière" onClick={() => map.zoomOut()}>
+          <Minus size={20} strokeWidth={ICON_STROKE} />
+        </button>
+      </div>
       <button
         type="button"
-        className="map-button"
+        className="map-button map-button--single"
         aria-label="Me localiser"
         disabled={busy}
         onClick={() => {
@@ -205,21 +223,40 @@ function MapControls({ onLocated }: { onLocated: (position: [number, number]) =>
           )
         }}
       >
-        <LocateFixed size={20} strokeWidth={ICON_STROKE} />
+        <Navigation size={18} strokeWidth={ICON_STROKE} />
       </button>
-      <div className="map-zoom">
-        <button type="button" className="map-button" aria-label="Zoom avant" onClick={() => map.zoomIn()}>
-          <Plus size={20} strokeWidth={ICON_STROKE} />
-        </button>
-        <button type="button" className="map-button" aria-label="Zoom arrière" onClick={() => map.zoomOut()}>
-          <Minus size={20} strokeWidth={ICON_STROKE} />
-        </button>
-      </div>
     </div>
   )
 }
 
-export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, onLocated, userPosition, onTilesFailed, fitCorridor = false }: {
+/** Puce "Legende" en bas a gauche : ouvre l'explication des epingles et du trace. */
+function Legend() {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="map-legend">
+      {open && (
+        <ul className="map-legend__panel" id="map-legend-panel">
+          {(Object.keys(PIN_LABELS) as ChargerState[]).map((state) => (
+            <li key={state}>
+              <span className={`pin pin--${state} pin--mini`} dangerouslySetInnerHTML={{ __html: pinMarkup(state) }} aria-hidden />
+              {PIN_LABELS[state]}
+            </li>
+          ))}
+          <li>
+            <span className="map-legend__a1" aria-hidden />
+            Autoroute A1
+          </li>
+        </ul>
+      )}
+      <button type="button" className="map-chip" aria-expanded={open} aria-controls="map-legend-panel" onClick={() => setOpen((o) => !o)}>
+        <span className="map-chip__dot" aria-hidden />
+        Légende
+      </button>
+    </div>
+  )
+}
+
+export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, onLocated, userPosition, onTilesFailed, fitCorridor = false, topInset = 48 }: {
   stations: Station[]
   /** cadre la carte sur tout le trace de l'A1 (filtre "Autoroute A1") */
   fitCorridor?: boolean
@@ -231,6 +268,8 @@ export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, on
   onLocated: (position: [number, number]) => void
   userPosition: [number, number] | null
   onTilesFailed: () => void
+  /** marge du haut (px) laissee libre pour les elements poses sur la carte */
+  topInset?: number
 }) {
   const [tiles, setTiles] = useState({ loaded: 0, failed: 0 })
   const [offsets, setOffsets] = useState<Offsets>(new Map())
@@ -250,7 +289,7 @@ export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, on
     if (tiles.loaded === 0 && tiles.failed >= TILE_ERRORS_BEFORE_FALLBACK) onTilesFailed()
   }, [tiles, onTilesFailed])
 
-  // la bulle de la station choisie est ouverte, comme dans la maquette
+  // la bulle de la station choisie est ouverte
   useEffect(() => {
     if (popupId == null) return
     const timer = setTimeout(() => markers.current.get(popupId)?.openPopup(), 300)
@@ -263,14 +302,18 @@ export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, on
         <TileLayer
           attribution={`${TILES_ATTRIBUTION} | ${STATIONS_ATTRIBUTION}`}
           url={TILES_URL}
-          maxZoom={16}
+          maxZoom={18}
           eventHandlers={{
             tileload: () => setTiles((t) => (t.loaded > 0 ? t : { ...t, loaded: 1 })),
             tileerror: () => setTiles((t) => ({ ...t, failed: t.failed + 1 })),
           }}
         />
-        <Polyline positions={A1_PATH} pathOptions={{ className: 'map-a1', color: A1_COLOR, weight: 2.5, dashArray: '6 7', interactive: false }} />
-        <FitStations stations={stations} corridor={fitCorridor ? A1_PATH : undefined} />
+        {/* options en props (et non pathOptions) : la classe n'est appliquee qu'a la creation du trace */}
+        <Polyline positions={A1_PATH} className="map-a1" weight={3} dashArray="8 7" interactive={false} />
+        {A1_SHIELD_POINTS.map((point, i) => (
+          <Marker key={i} position={point} icon={A1_SHIELD} interactive={false} keyboard={false} />
+        ))}
+        <FitStations stations={stations} corridor={fitCorridor ? A1_PATH : undefined} topInset={topInset} />
         <Declutter stations={stations} onChange={setOffsets} />
         {stations.map((station) => {
           const counts = stationCounts(station)
@@ -283,7 +326,7 @@ export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, on
               icon={selected ? icon?.selected : icon?.normal}
               zIndexOffset={selected ? 1000 : 0}
               eventHandlers={{ click: () => onSelect(station) }}
-              title={station.name}
+              title={`${station.name} : ${counts.available} disponible${counts.available > 1 ? 's' : ''} sur ${counts.total}`}
               ref={(marker) => {
                 if (station.id == null) return
                 if (marker) markers.current.set(station.id, marker)
@@ -292,27 +335,20 @@ export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, on
             >
               <Popup className="station-popup" closeButton={false} maxWidth={280} autoPanPaddingTopLeft={[24, 64]} autoPanPaddingBottomRight={[24, 24]}>
                 <button type="button" className="station-popup__body" onClick={() => onOpen(station)}>
-                  <span>
-                    <strong>{shortName(station.name)}</strong>
-                    <span className="station-popup__meta">
-                      {counts.available}/{counts.total} disponible{counts.available > 1 ? 's' : ''}
-                    </span>
+                  <strong>{shortName(station.name)}</strong>
+                  <span className={`station-popup__meta station-popup__meta--${stationState(station)}`}>
+                    {counts.available} disponible{counts.available > 1 ? 's' : ''}
+                    <ChevronRight size={16} strokeWidth={2} aria-hidden />
                   </span>
-                  <ChevronRight size={18} strokeWidth={ICON_STROKE} />
                 </button>
               </Popup>
             </Marker>
           )
         })}
-        {userPosition && <CircleMarker center={userPosition} radius={8} pathOptions={{ className: 'map-me' }} />}
+        {userPosition && <CircleMarker center={userPosition} radius={8} className="map-me" />}
         <MapControls onLocated={onLocated} />
       </MapContainer>
-      <div className="map-legend" aria-label="Légende">
-        <span><StatusDot tone="available" /> Disponible</span>
-        <span><StatusDot tone="occupied" /> Occupée</span>
-        <span><StatusDot tone="out" /> Hors service</span>
-        <span><span className="map-legend__a1" aria-hidden /> Autoroute A1</span>
-      </div>
+      <Legend />
     </div>
   )
 }

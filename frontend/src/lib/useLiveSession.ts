@@ -8,12 +8,21 @@ const RETRY_DELAY_MS = 3000
 
 export type LiveState = 'connecting' | 'waiting' | 'live' | 'ended' | 'unsupported'
 
-interface LiveData {
-  sessionId: string | null
+export interface LiveView {
   state: LiveState
   latest: LiveProgress | null
+  /** puissance (kW) de chaque mesure recue */
   points: number[]
+  /** instant de chaque mesure (ms), pour l'axe du temps du graphique */
+  times: number[]
 }
+
+interface LiveData extends Omit<LiveView, 'state'> {
+  sessionId: string | null
+  state: LiveState
+}
+
+const EMPTY = { latest: null, points: [] as number[], times: [] as number[] }
 
 /**
  * Suivi en direct d'une session : EventSource sur GET /api/v1/sessions/{id}/live.
@@ -23,8 +32,8 @@ interface LiveData {
  *   error    -> pas encore de mesure : on se reconnecte quelques secondes plus tard
  * Fermer l'EventSource (page quittee) coupe la connexion HTTP : le serveur annule l'appel gRPC.
  */
-export function useLiveSession(sessionId: string | null) {
-  const [data, setData] = useState<LiveData>({ sessionId: null, state: 'connecting', latest: null, points: [] })
+export function useLiveSession(sessionId: string | null): LiveView {
+  const [data, setData] = useState<LiveData>({ sessionId: null, state: 'connecting', ...EMPTY })
 
   useEffect(() => {
     if (!sessionId || typeof EventSource === 'undefined') return
@@ -37,12 +46,17 @@ export function useLiveSession(sessionId: string | null) {
 
       source.addEventListener('progress', (event) => {
         const progress = JSON.parse((event as MessageEvent<string>).data) as LiveProgress
-        setData((previous) => ({
-          sessionId,
-          state: 'live',
-          latest: progress,
-          points: [...(previous.sessionId === sessionId ? previous.points : []), progress.powerKw ?? 0].slice(-MAX_POINTS),
-        }))
+        const at = progress.timestamp ? new Date(progress.timestamp).getTime() : Date.now()
+        setData((previous) => {
+          const same = previous.sessionId === sessionId
+          return {
+            sessionId,
+            state: 'live',
+            latest: progress,
+            points: [...(same ? previous.points : []), progress.powerKw ?? 0].slice(-MAX_POINTS),
+            times: [...(same ? previous.times : []), at].slice(-MAX_POINTS),
+          }
+        })
       })
 
       source.addEventListener('end', () => {
@@ -70,11 +84,7 @@ export function useLiveSession(sessionId: string | null) {
     }
   }, [sessionId])
 
-  if (typeof EventSource === 'undefined') {
-    return { state: 'unsupported' as LiveState, latest: null, points: [] as number[] }
-  }
-  if (data.sessionId !== sessionId) {
-    return { state: 'connecting' as LiveState, latest: null, points: [] as number[] }
-  }
-  return { state: data.state, latest: data.latest, points: data.points }
+  if (typeof EventSource === 'undefined') return { state: 'unsupported', ...EMPTY }
+  if (data.sessionId !== sessionId) return { state: 'connecting', ...EMPTY }
+  return { state: data.state, latest: data.latest, points: data.points, times: data.times }
 }

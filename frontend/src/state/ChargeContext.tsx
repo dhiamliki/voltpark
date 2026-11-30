@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { voltpark, type Invoice, type Reservation, type Session, type Station } from '../api/voltpark'
-import { useLiveSession, type LiveState } from '../lib/useLiveSession'
-import type { LiveProgress } from '../api/voltpark'
+import { useLiveSession, type LiveView } from '../lib/useLiveSession'
 import { useDriver } from './DriverContext'
 
 /** Frequence de rafraichissement : rapide pendant une charge, plus lente sinon. */
@@ -23,7 +22,8 @@ interface ChargeState {
   invoices: Invoice[]
   stations: Station[]
   loaded: boolean
-  live: { state: LiveState; latest: LiveProgress | null; points: number[] }
+  /** mesures en direct ; la puissance ne depasse jamais la puissance max de la borne */
+  live: LiveView
   /** recharge tout ; a appeler apres une action (demarrage, arret, reservation...) */
   refresh: () => Promise<void>
   stationOf: (chargerId?: string) => Station | undefined
@@ -103,12 +103,24 @@ export function ChargeProvider({ children }: { children: ReactNode }) {
   }, [load, current])
 
   // un seul flux SSE pour toute l'application (barre de charge, carte, Ma charge)
-  const live = useLiveSession(current?.status === 'ACTIVE' ? (current.id ?? null) : null)
+  const rawLive = useLiveSession(current?.status === 'ACTIVE' ? (current.id ?? null) : null)
 
   const stationOf = useCallback(
     (chargerId?: string) => stations.find((s) => s.chargers?.some((c) => c.id === chargerId)),
     [stations],
   )
+
+  // le simulateur ne connait pas la borne : sa puissance est plafonnee a celle de la borne
+  const maxKw = stationOf(current?.chargerId)?.chargers?.find((c) => c.id === current?.chargerId)?.maxPowerKw
+  const live = useMemo<LiveView>(() => {
+    if (!maxKw) return rawLive
+    const cap = (kw: number) => Math.min(kw, maxKw)
+    return {
+      ...rawLive,
+      latest: rawLive.latest ? { ...rawLive.latest, powerKw: cap(rawLive.latest.powerKw ?? 0) } : null,
+      points: rawLive.points.map(cap),
+    }
+  }, [rawLive, maxKw])
 
   const value = useMemo<ChargeState>(
     () => ({

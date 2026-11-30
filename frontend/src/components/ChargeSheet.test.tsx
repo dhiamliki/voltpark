@@ -40,7 +40,9 @@ describe('ChargeSheet (Charger maintenant)', () => {
     )
     renderSheet()
 
-    expect(screen.getByRole('dialog', { name: 'Shell Sidi Khelifa - Direction Tunis' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Charger maintenant' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Shell Sidi Khelifa - Direction Tunis' })).toBeInTheDocument()
+    expect(screen.getByText('Borne 1')).toBeInTheDocument()
     expect(screen.getByText('CP-460375-1')).toBeInTheDocument()
     expect(screen.getByText('CCS')).toBeInTheDocument()
     expect(screen.getByText('0,600 DT/kWh')).toBeInTheDocument()

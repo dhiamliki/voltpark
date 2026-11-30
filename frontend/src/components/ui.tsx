@@ -1,21 +1,21 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, ChevronRight, Info } from 'lucide-react'
+import { AlertCircle, AlertTriangle, ChevronRight, Info } from 'lucide-react'
 import type { ApiError } from '../api/client'
 
 export const ICON_STROKE = 1.75
 
-type Tone = 'info' | 'danger'
+type BannerTone = 'info' | 'warning' | 'danger'
 
-/** Bandeau d'information ou d'erreur, au meme style calme partout. */
+/** Bandeau d'information, d'avertissement ou d'erreur. */
 export function Banner({ tone = 'info', title, children, actions, requestId }: {
-  tone?: Tone
+  tone?: BannerTone
   title?: string
   children?: ReactNode
   actions?: ReactNode
   requestId?: string
 }) {
-  const Icon = tone === 'danger' ? AlertCircle : Info
+  const Icon = tone === 'danger' ? AlertCircle : tone === 'warning' ? AlertTriangle : Info
   return (
     <div className={`banner banner--${tone}`} role={tone === 'danger' ? 'alert' : 'status'}>
       <Icon size={18} strokeWidth={ICON_STROKE} className="banner__icon" aria-hidden />
@@ -66,21 +66,28 @@ export function EmptyState({ icon, title, text, action }: { icon: ReactNode; tit
   )
 }
 
-export type PillTone = 'accent' | 'neutral' | 'success' | 'danger'
+/**
+ * Teintes des pastilles : fond pale + texte fonce de la meme couleur.
+ * accent = Live / Actif / Autoroute A1 ; success = Disponible / Terminee ; warning = Occupee / En attente ;
+ * danger = Hors service / erreur ; info = A venir ; neutral = Annulee.
+ */
+export type PillTone = 'accent' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
 
-export function Pill({ tone = 'neutral', children, dot }: { tone?: PillTone; children: ReactNode; dot?: boolean }) {
+/** Pastille : toujours une icone (ou un point) en plus de la couleur. */
+export function Pill({ tone = 'neutral', children, icon, dot, small }: {
+  tone?: PillTone
+  children: ReactNode
+  icon?: ReactNode
+  dot?: boolean
+  small?: boolean
+}) {
   return (
-    <span className={`pill pill--${tone}`}>
+    <span className={`pill pill--${tone} tone-${tone} ${small ? 'pill--small' : ''}`}>
       {dot && <span className="pill__dot" aria-hidden />}
+      {icon}
       {children}
     </span>
   )
-}
-
-export type DotTone = 'available' | 'occupied' | 'out'
-
-export function StatusDot({ tone }: { tone: DotTone }) {
-  return <span className={`dot dot--${tone}`} aria-hidden />
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
@@ -95,31 +102,36 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   )
 }
 
-/** Carte d'indicateur : libelle avec icone, grand chiffre et unite, precision optionnelle. */
-export function Metric({ icon, label, value, unit, hint }: {
-  icon?: ReactNode
+/** Carte d'indicateur : icone ronde teintee, grand chiffre (et unite), libelle dessous. */
+export function Metric({ icon, tone = 'accent', label, value, unit }: {
+  icon: ReactNode
+  tone?: PillTone
   label: string
   value: ReactNode
   unit?: string
-  hint?: ReactNode
 }) {
   return (
     <div className="metric">
-      <span className="metric__label">
+      <span className={`metric__icon tone-${tone}`} aria-hidden>
         {icon}
-        {label}
       </span>
-      <span className="metric__value">
-        <span className="tabular">{value}</span>
-        {unit && <span className="metric__unit">{unit}</span>}
+      <span className="metric__text">
+        <span className="metric__value">
+          {value}
+          {unit && <span className="metric__unit">{unit}</span>}
+        </span>
+        <span className="metric__label">{label}</span>
       </span>
-      {hint && <span className="metric__hint">{hint}</span>}
     </div>
   )
 }
 
-export function MetricStrip({ children }: { children: ReactNode }) {
-  return <section className="metric-strip">{children}</section>
+export function MetricStrip({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <section className="metric-strip" aria-label={label}>
+      {children}
+    </section>
+  )
 }
 
 /** Fil d'Ariane des pages de detail, ex. Historique et factures > Facture n° 12. */

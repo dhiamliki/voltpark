@@ -53,7 +53,7 @@ describe('parcours', () => {
     mockApi()
     renderApp('/historique')
 
-    expect(await screen.findByRole('tab', { name: /Charges/ })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('tab', { name: 'Sessions' })).toHaveAttribute('aria-selected', 'true')
     await userEvent.click(screen.getByRole('tab', { name: /Factures/ }))
     expect(screen.getByRole('tab', { name: /Factures/ })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByText('Aucune facture pour l’instant')).toBeInTheDocument()

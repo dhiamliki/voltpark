@@ -1,15 +1,14 @@
 /**
- * Indicateurs du tableau de bord, calcules dans le navigateur a partir des sessions et
- * des factures du conducteur (l'API n'a pas d'endpoint de statistiques).
+ * Indicateurs calcules dans le navigateur a partir des sessions et des factures du conducteur
+ * (l'API n'a pas d'endpoint de statistiques).
  */
 import type { Invoice, Session } from '../api/voltpark'
+import { SIMULATION_FACTOR } from './simulation'
 
 /** Emissions evitees : estimation de 0,4 kg de CO2 par kWh (voiture thermique equivalente). */
 export const CO2_KG_PER_KWH = 0.4
 
-const DAY_MS = 86_400_000
-
-function sameMonth(iso: string | undefined, now: Date): boolean {
+function sameMonth(iso: string | undefined | null, now: Date): boolean {
   if (!iso) return false
   const date = new Date(iso)
   return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()
@@ -42,39 +41,21 @@ export function monthSummary(sessions: Session[], invoices: Invoice[], now = new
   }
 }
 
-export interface DayEnergy {
-  date: Date
-  label: string
-  energyKwh: number
-}
-
-const weekday = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' })
-
-/** Energie chargee par jour sur les 7 derniers jours (aujourd'hui compris). */
-export function lastSevenDays(sessions: Session[], now = new Date()): DayEnergy[] {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  return Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(today.getTime() - (6 - i) * DAY_MS)
-    const next = date.getTime() + DAY_MS
-    const energyKwh = sessions
-      .filter((s) => isFinished(s) && s.startedAt)
-      .filter((s) => {
-        const t = new Date(s.startedAt as string).getTime()
-        return t >= date.getTime() && t < next
-      })
-      .reduce((sum, s) => sum + (s.totalEnergyKwh ?? 0), 0)
-    return { date, label: weekday.format(date).replace('.', ''), energyKwh }
-  })
-}
-
-/** Duree d'une session en secondes (0 si elle n'est pas terminee). */
+/** Duree reelle d'une session en secondes (0 si elle n'est pas terminee). */
 export function durationSeconds(session: Session): number {
   if (!session.startedAt || !session.stoppedAt) return 0
   return Math.max(0, (new Date(session.stoppedAt).getTime() - new Date(session.startedAt).getTime()) / 1000)
 }
 
-export function latestFinished(sessions: Session[]): Session | undefined {
-  return [...sessions]
-    .filter(isFinished)
-    .sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))[0]
+/**
+ * Une session demarree sur une borne simulee a recu un numero de transaction de la passerelle :
+ * elle a charge en accelere (x SIMULATION_FACTOR). Les sessions de l'historique de demonstration
+ * n'en ont pas : leur duree est deja une duree de charge.
+ */
+export const isSimulated = (session: Session) => session.transactionId != null
+
+/** Duree de charge affichee (recapitulatif, historique) : en temps simule pour une session simulee. */
+export function chargeSeconds(session: Session): number {
+  const real = durationSeconds(session)
+  return isSimulated(session) ? real * SIMULATION_FACTOR : real
 }

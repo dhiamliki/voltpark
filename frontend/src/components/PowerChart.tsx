@@ -2,8 +2,7 @@ import { useId } from 'react'
 import { formatKw } from '../lib/format'
 
 const WIDTH = 600
-const HEIGHT = 100
-const PADDING_Y = 6
+const HEIGHT = 160
 
 /**
  * Courbe lissee (Catmull-Rom convertie en courbes de Bezier cubiques) passant par les points.
@@ -27,30 +26,65 @@ export function smoothPath(points: Array<[number, number]>): string {
   return d
 }
 
+/** Pas "rond" (1, 2, 2,5, 5 x 10^n) pour environ `count` intervalles jusqu'a `max`. */
+export function niceStep(max: number, count = 3): number {
+  const raw = Math.max(max, 1e-6) / count
+  const power = 10 ** Math.floor(Math.log10(raw))
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? 10 * power
+  return step
+}
+
 /**
- * Graphique de puissance (kW) en aire : ligne couleur accent, remplissage tres pale.
- * Axe vertical de 0 au maximum observe ; les points remplissent toute la largeur.
+ * Graphique de puissance (kW) en aire : ligne accent et remplissage pale, axe vertical en kW
+ * (0 jusqu'au maximum observe avec une marge, graduations rondes) et axe horizontal en minutes
+ * de charge simulee (1 s reelle = 1 min simulee avec le facteur x60).
  */
-export function PowerChart({ points, capacity = 120 }: { points: number[]; capacity?: number }) {
+export function PowerChart({ points, times, origin }: {
+  points: number[]
+  /** instant de chaque mesure (ms) */
+  times?: number[]
+  /** debut de la charge (ms) : l'axe du temps part de 0 min a cet instant */
+  origin?: number
+}) {
   const gradientId = `power-fill-${useId().replace(/:/g, '')}`
   const max = Math.max(1, ...points)
-  const top = Math.ceil(max * 1.15 * 10) / 10
-  const step = WIDTH / Math.max(1, Math.min(capacity, Math.max(points.length, 2)) - 1)
+  const yStep = niceStep(max * 1.15)
+  const top = Math.ceil((max * 1.15) / yStep) * yStep
+  const yTicks = Array.from({ length: Math.round(top / yStep) + 1 }, (_, i) => i * yStep)
+
+  // abscisses en minutes simulees (secondes reelles depuis le debut de la charge)
+  const timed = times != null && times.length === points.length && times.length > 0
+  const start = timed ? (origin ?? times[0]) : 0
+  const xs = points.map((_, i) => (timed ? Math.max(0, (times[i] - start) / 1000) : i))
+  // l'axe part de 0 min, sauf si les premieres mesures ne sont plus gardees (fenetre glissante)
+  const first = xs[0] != null && xs[0] > 2 ? xs[0] : 0
+  const span = Math.max(1, (xs[xs.length - 1] ?? 1) - first)
+  const xStep = niceStep(span, 3)
+  const xTicks: number[] = []
+  for (let tick = Math.ceil(first / xStep) * xStep; tick <= first + span + 1e-9; tick += xStep) xTicks.push(tick)
+
   const coords: Array<[number, number]> = points.map((value, i) => [
-    i * step,
-    HEIGHT - PADDING_Y - (value / top) * (HEIGHT - 2 * PADDING_Y),
+    ((xs[i] - first) / span) * WIDTH,
+    HEIGHT - (value / top) * HEIGHT,
   ])
   const line = smoothPath(coords)
   const last = coords[coords.length - 1]
-  const area = coords.length > 1 ? `${line} L${last[0].toFixed(1)},${HEIGHT} L0,${HEIGHT} Z` : ''
+  const area = coords.length > 1 ? `${line} L${last[0].toFixed(1)},${HEIGHT} L${coords[0][0].toFixed(1)},${HEIGHT} Z` : ''
+  const label = (value: number) => formatKw(value).replace(/,0$/, '')
 
   return (
     <figure className="chart" aria-label={`Puissance de charge, maximum ${formatKw(max)} kW`}>
-      <div className="chart__axis" aria-hidden>
-        <span>{formatKw(top)} kW</span>
-        <span>0 kW</span>
+      <div className="chart__y" aria-hidden>
+        {yTicks.map((tick) => (
+          <span key={tick} style={{ bottom: `${(tick / top) * 100}%` }}>
+            {tick === top ? `${label(tick)} kW` : tick === 0 ? '0 kW' : label(tick)}
+          </span>
+        ))}
       </div>
       <div className="chart__plot">
+        {yTicks.map((tick) => (
+          <span key={tick} className="chart__grid" style={{ bottom: `${(tick / top) * 100}%` }} aria-hidden />
+        ))}
         {points.length < 2 ? (
           <p className="chart__empty">Les mesures apparaîtront ici dans quelques secondes.</p>
         ) : (
@@ -65,6 +99,14 @@ export function PowerChart({ points, capacity = 120 }: { points: number[]; capac
             <path className="chart__line" d={line} fill="none" vectorEffect="non-scaling-stroke" />
           </svg>
         )}
+      </div>
+      <div className="chart__x" aria-hidden>
+        {points.length >= 2 &&
+          xTicks.map((tick) => (
+            <span key={tick} style={{ left: `${((tick - first) / span) * 100}%` }}>
+              {Math.round(tick)} min
+            </span>
+          ))}
       </div>
     </figure>
   )

@@ -23,7 +23,7 @@ function ChargeContent() {
             <Link to="/" className="btn btn--primary">
               <MapPin size={16} strokeWidth={ICON_STROKE} aria-hidden /> Trouver une borne
             </Link>
-            <Link to="/reservations" className="btn btn--ghost">
+            <Link to="/reservations" className="btn btn--outline">
               <CalendarClock size={16} strokeWidth={ICON_STROKE} aria-hidden /> Mes réservations
             </Link>
           </div>
@@ -37,9 +37,9 @@ function ChargeContent() {
 export function ChargePage() {
   const meta = pageMeta('/charge')
   return (
-    <>
+    <div className="charge-page">
       <PageHeader title={meta.title} subtitle={meta.subtitle} />
       <RequireDriver>{() => <ChargeContent />}</RequireDriver>
-    </>
+    </div>
   )
 }

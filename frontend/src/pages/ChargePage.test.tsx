@@ -46,7 +46,7 @@ describe('Ma charge', () => {
 
     expect(await screen.findByRole('button', { name: /Réessayer le démarrage/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
-    expect(screen.getByText(/La borne CP-175672-2 n’a pas pu être jointe/)).toBeInTheDocument()
+    expect(screen.getByText(/La borne 2 \(CP-175672-2\).* n’a pas pu être jointe/)).toBeInTheDocument()
   })
 
   it('retry calls start-attempts and shows a clear banner when the badge is refused', async () => {

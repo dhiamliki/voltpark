@@ -8,6 +8,9 @@ const timeFormat = new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short' })
 
 export const formatKw = (value?: number | null) => (value == null ? '—' : numberFormat.format(value))
 export const formatKwh = (value?: number | null) => (value == null ? '—' : energyFormat.format(value))
+const meteredFormat = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+/** kWh factures, a la precision du calcul de session-service (3 decimales) : kWh x prix = montant. */
+export const formatKwhMetered = (value?: number | null) => (value == null ? '—' : meteredFormat.format(value))
 /** Montant en dinars : TND est affiche "DT", l'abreviation courante en Tunisie. */
 export const formatMoney = (value?: number | null, currency = 'TND') =>
   value == null ? '—' : `${moneyFormat.format(value)} ${currency === 'TND' ? 'DT' : currency}`
@@ -52,3 +55,13 @@ export function cityOf(address?: string): string {
 
 /** Nom de station sans le prefixe de la marque, ex. "VoltPark Sfax Centre" -> "Sfax Centre". */
 export const shortName = (name?: string) => (name ?? '').replace(/^VoltPark /, '')
+
+/** Nom court d'une borne a partir de son identifiant : "CP-460375-2" -> "Borne 2". */
+export function chargerLabel(chargerId?: string | null): string {
+  const match = /-(\d+)$/.exec(chargerId ?? '')
+  return match ? `Borne ${Number(match[1])}` : (chargerId ?? '—')
+}
+
+const dayFormat2 = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+/** Date courte, ex. 01/12/2026. */
+export const formatDate = (iso?: string | null) => (iso ? dayFormat2.format(new Date(iso)) : '—')

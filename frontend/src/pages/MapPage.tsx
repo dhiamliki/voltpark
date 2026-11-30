@@ -2,15 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, MapPinOff, SearchX, Zap } from 'lucide-react'
 import type { Charger, Station } from '../api/voltpark'
 import { ChargeSheet } from '../components/ChargeSheet'
-import { NearbyStations } from '../components/NearbyStations'
 import { NextStep } from '../components/NextStep'
-import { Overview } from '../components/Overview'
 import { StationCard } from '../components/StationCard'
 import { StationMap } from '../components/StationMap'
-import { Banner, CardSkeleton, EmptyState, ICON_STROKE, Pill, Skeleton } from '../components/ui'
-import { cityOf, distanceKm } from '../lib/format'
+import { Banner, CardSkeleton, EmptyState, ICON_STROKE, Skeleton } from '../components/ui'
+import { cityOf, distanceKm, shortName } from '../lib/format'
 import { matchesFilter, STATION_FILTERS, type StationFilter } from '../lib/regions'
 import { normalize, stationCounts } from '../lib/status'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { useCharge } from '../state/ChargeContext'
 import { useSearch } from '../state/SearchContext'
 
@@ -27,13 +26,13 @@ function StationList({ stations, selectedId, onSelect }: { stations: Station[]; 
               className={`station-list__item ${station.id === selectedId ? 'is-selected' : ''}`}
               onClick={() => onSelect(station)}
             >
-              <span className="station-list__pin">
+              <span className="station-list__pin tone-accent">
                 <Zap size={16} strokeWidth={2} fill="currentColor" aria-hidden />
               </span>
               <span className="station-list__text">
-                <strong>{station.name}</strong>
+                <strong>{shortName(station.name)}</strong>
                 <span className="muted">
-                  {cityOf(station.address)} · {counts.available}/{counts.total} disponibles
+                  {cityOf(station.address)} · {counts.available} disponible{counts.available > 1 ? 's' : ''} sur {counts.total}
                 </span>
               </span>
               <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
@@ -45,7 +44,7 @@ function StationList({ stations, selectedId, onSelect }: { stations: Station[]; 
   )
 }
 
-/** Filtres rapides au-dessus de la carte ; "Autoroute A1" cadre aussi la carte sur le corridor. */
+/** Filtres rapides ; "Autoroute A1" cadre aussi la carte sur le corridor. */
 function FilterChips({ value, onChange }: { value: StationFilter; onChange: (filter: StationFilter) => void }) {
   return (
     <div className="map-filters" role="group" aria-label="Filtrer les stations">
@@ -64,21 +63,6 @@ function FilterChips({ value, onChange }: { value: StationFilter; onChange: (fil
   )
 }
 
-/** Panneau du bas : vue d'ensemble du mois (la charge en cours est dans "prochaine etape"). */
-function BottomPanel() {
-  const { sessions, invoices, loaded } = useCharge()
-  if (!loaded) {
-    return (
-      <div className="overview">
-        <CardSkeleton lines={2} />
-        <CardSkeleton lines={2} />
-        <CardSkeleton lines={2} />
-      </div>
-    )
-  }
-  return <Overview sessions={sessions} invoices={invoices} />
-}
-
 export function MapPage() {
   const { query } = useSearch()
   const { stations: allStations, loaded, current, refresh, stationOf: stationOfCharger } = useCharge()
@@ -87,10 +71,22 @@ export function MapPage() {
   const [selectedId, setSelectedId] = useState<number | undefined>()
   const [sheet, setSheet] = useState<{ stationId?: number; chargerId?: string } | null>(null)
   const cardRef = useRef<HTMLElement>(null)
+  const overlayRef = useRef<HTMLDivElement>(null)
   const userSelected = useRef(false)
   const [userPosition, setUserPosition] = useState<[number, number] | null>(null)
   const [tilesFailed, setTilesFailed] = useState(false)
   const [filter, setFilter] = useState<StationFilter>('all')
+  const desktop = useMediaQuery('(min-width: 1024px)')
+  const [overlayHeight, setOverlayHeight] = useState(0)
+
+  // sur ordinateur, "Prochaine etape" et les filtres sont poses sur la carte : on recadre en dessous
+  useEffect(() => {
+    const element = overlayRef.current
+    if (!element) return
+    const observer = new ResizeObserver(() => setOverlayHeight(element.offsetHeight))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [loaded])
 
   const filtered = useMemo(() => {
     const q = normalize(query.trim())
@@ -99,10 +95,13 @@ export function MapPage() {
       .filter((s) => !q || normalize(`${s.name} ${s.address ?? ''} ${s.operator ?? ''}`).includes(q))
   }, [stations, query, filter])
 
-  // par defaut : la station de la charge en cours, sinon la premiere de la liste
+  // par defaut : la station de la charge en cours, sinon la premiere avec une borne libre
   const chargingStationId = current ? stationOfCharger(current.chargerId)?.id : undefined
   const selected =
-    filtered.find((s) => s.id === selectedId) ?? filtered.find((s) => s.id === chargingStationId) ?? filtered[0]
+    filtered.find((s) => s.id === selectedId) ??
+    filtered.find((s) => s.id === chargingStationId) ??
+    filtered.find((s) => stationCounts(s).available > 0) ??
+    filtered[0]
   const distance =
     userPosition && selected?.latitude != null && selected.longitude != null
       ? distanceKm({ lat: userPosition[0], lng: userPosition[1] }, { lat: selected.latitude, lng: selected.longitude })
@@ -124,7 +123,7 @@ export function MapPage() {
     card.focus({ preventScroll: true })
   }, [selectedId])
 
-  // la feuille garde des identifiants : elle affiche les donnees a jour des stations
+  // le panneau garde des identifiants : il affiche les donnees a jour des stations
   const sheetStation = sheet ? allStations.find((s) => s.id === sheet.stationId) : undefined
   const sheetCharger: Charger | undefined = sheetStation?.chargers?.find((c) => c.id === sheet?.chargerId)
   const closeSheet = useCallback(() => setSheet(null), [])
@@ -136,13 +135,18 @@ export function MapPage() {
 
   return (
     <div className="map-page">
-      <div className="map-page__next">
-        {loaded && <NextStep stations={filtered} userPosition={userPosition} />}
-      </div>
       <div className="map-page__map">
-        <FilterChips value={filter} onChange={setFilter} />
+        <div className="map-page__overlay" ref={overlayRef}>
+          {loaded && <NextStep selected={selected} />}
+          <FilterChips value={filter} onChange={setFilter} />
+          {query && filtered.length > 0 && (
+            <p className="map-page__count">
+              {filtered.length} station{filtered.length > 1 ? 's' : ''} pour « {query} »
+            </p>
+          )}
+        </div>
         {loading && !stations ? (
-          <Skeleton height="100%" radius={16} />
+          <Skeleton height="100%" radius={12} />
         ) : filtered.length === 0 ? (
           <div className="card map-page__empty">
             <EmptyState
@@ -175,12 +179,8 @@ export function MapPage() {
             userPosition={userPosition}
             onTilesFailed={onTilesFailed}
             fitCorridor={filter === 'a1'}
+            topInset={desktop ? overlayHeight + 40 : 48}
           />
-        )}
-        {query && filtered.length > 0 && (
-          <p className="map-page__count">
-            <Pill tone="neutral">{filtered.length}</Pill> station{filtered.length > 1 ? 's' : ''} pour « {query} »
-          </p>
         )}
       </div>
 
@@ -188,27 +188,20 @@ export function MapPage() {
         {loading && !stations ? (
           <CardSkeleton lines={6} />
         ) : selected ? (
-          <>
-            <StationCard
-              ref={cardRef}
-              station={selected}
-              distance={distance}
-              charging={current != null}
-              myChargerId={current?.chargerId}
-              onChargeNow={(charger) => setSheet({ stationId: selected.id, chargerId: charger.id })}
-            />
-            <NearbyStations stations={filtered} selectedId={selected.id} userPosition={userPosition} onSelect={select} />
-          </>
+          <StationCard
+            ref={cardRef}
+            station={selected}
+            distance={distance}
+            charging={current != null}
+            myChargerId={current?.chargerId}
+            onChargeNow={(charger) => setSheet({ stationId: selected.id, chargerId: charger.id })}
+          />
         ) : (
           <div className="card">
             <EmptyState icon={<MapPinOff size={24} strokeWidth={ICON_STROKE} />} title="Choisissez une station" text="Touchez une épingle sur la carte." />
           </div>
         )}
       </aside>
-
-      <div className="map-page__bottom">
-        <BottomPanel />
-      </div>
 
       {sheetStation && sheetCharger && (
         <ChargeSheet station={sheetStation} charger={sheetCharger} onClose={closeSheet} onChooseAnother={chooseAnother} />

@@ -1,18 +1,18 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { CalendarClock, ChevronRight, FileWarning, Hourglass, MapPin, Play, RotateCw, Zap } from 'lucide-react'
+import { ArrowRight, CalendarClock, FileWarning, Hourglass, Play, RotateCw, Zap } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { voltpark, type Reservation, type Station } from '../api/voltpark'
-import { distanceKm, formatKw, formatKwh, formatTime, shortName } from '../lib/format'
+import { chargerLabel, formatTime, shortName } from '../lib/format'
 import { canStartReservation, nextReservation } from '../lib/reservations'
 import { formatCountdown } from '../lib/simulation'
+import { stationCounts } from '../lib/status'
 import { useStartSession } from '../lib/useStartSession'
 import { useCharge } from '../state/ChargeContext'
 import { StartErrorBanner } from './sessionParts'
-import { ErrorBanner, ICON_STROKE } from './ui'
+import { ErrorBanner, ICON_STROKE, type PillTone } from './ui'
 
-/** Rayon de "a proximite" quand la position est connue. */
-const NEARBY_KM = 30
+const SOON_MS = 60 * 60_000
 
 function useNow(intervalMs = 15_000) {
   const [now, setNow] = useState(() => Date.now())
@@ -23,34 +23,40 @@ function useNow(intervalMs = 15_000) {
   return now
 }
 
-function Step({ icon, tone = 'default', title, children, actions }: {
+function Step({ icon, tone = 'accent', title, detail, actions, children }: {
   icon: ReactNode
-  tone?: 'default' | 'live' | 'warning'
+  tone?: PillTone
   title: ReactNode
-  children?: ReactNode
+  detail?: ReactNode
   actions?: ReactNode
+  children?: ReactNode
 }) {
   return (
-    <section className={`card next-step next-step--${tone}`} aria-label="Prochaine étape">
-      <span className="next-step__icon" aria-hidden>
+    <section className="card next-step" aria-label="Prochaine étape">
+      <span className={`next-step__icon tone-${tone}`} aria-hidden>
         {icon}
       </span>
       <div className="next-step__text">
+        <p className="next-step__label">Prochaine étape</p>
         <p className="next-step__title">{title}</p>
-        {children && <div className="muted next-step__detail">{children}</div>}
+        {detail && <p className="next-step__detail">{detail}</p>}
+        {children}
       </div>
       {actions && <div className="next-step__actions">{actions}</div>}
     </section>
   )
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
+
 /**
- * Carte "prochaine etape" en haut de la Carte, toujours une seule chose a faire :
- * charge en cours -> mini suivi ; demarrage en attente -> reessayer ; reservation proche -> demarrer ;
+ * Carte "Prochaine etape" posee sur la carte, toujours une seule chose a faire :
+ * charge en cours -> la suivre ; demarrage en attente -> reessayer ; reservation proche -> demarrer ;
  * facture en attente des mesures -> recalculer ; reservation plus tard -> compte a rebours ;
- * sinon -> trouver une borne disponible.
+ * sinon -> trouver une borne : les bornes libres de la station choisie (memes chiffres que
+ * sa bulle et sa fiche).
  */
-export function NextStep({ stations, userPosition }: { stations: Station[]; userPosition: [number, number] | null }) {
+export function NextStep({ selected }: { selected?: Station }) {
   const { current, live, reservations, invoices, stationOf, refresh } = useCharge()
   const { start, retry, busyKey, error } = useStartSession()
   const [invoiceError, setInvoiceError] = useState<ApiError | null>(null)
@@ -61,21 +67,15 @@ export function NextStep({ stations, userPosition }: { stations: Station[]; user
     const latest = live.latest
     return (
       <Step
-        tone="live"
-        icon={<Zap size={20} strokeWidth={2} fill="currentColor" />}
-        title={<>Charge en cours · {shortName(stationOf(current.chargerId)?.name) || current.chargerId}</>}
+        icon={<Zap size={22} strokeWidth={2} fill="currentColor" />}
+        title="Suivez votre charge en direct"
+        detail={latest ? 'Arrêtez-la quand vous voulez depuis Ma charge' : `${chargerLabel(current.chargerId)} · connexion aux mesures…`}
         actions={
-          <Link to="/charge" className="btn btn--primary btn--small">
-            Voir ma charge <ChevronRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
+          <Link to="/charge" className="link-button">
+            Voir ma charge <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
           </Link>
         }
-      >
-        <span className="tabular">
-          {latest
-            ? `${latest.socPercent ?? '—'} % · ${formatKw(latest.powerKw)} kW · ${formatKwh(latest.energyKwh)} kWh`
-            : `Borne ${current.chargerId} · connexion aux mesures…`}
-        </span>
-      </Step>
+      />
     )
   }
 
@@ -85,18 +85,13 @@ export function NextStep({ stations, userPosition }: { stations: Station[]; user
         tone="warning"
         icon={<Hourglass size={20} strokeWidth={ICON_STROKE} />}
         title="Démarrage en attente"
+        detail={`${chargerLabel(current.chargerId)} · ${shortName(stationOf(current.chargerId)?.name)} n’a pas répondu`}
         actions={
-          <>
-            <button type="button" className="btn btn--primary btn--small" onClick={() => retry(current)} disabled={busyKey !== null}>
-              <RotateCw size={16} strokeWidth={ICON_STROKE} aria-hidden /> {busyKey ? 'Nouvel essai…' : 'Réessayer'}
-            </button>
-            <Link to="/charge" className="btn btn--ghost btn--small">
-              Détails
-            </Link>
-          </>
+          <button type="button" className="btn btn--primary btn--small" onClick={() => retry(current)} disabled={busyKey !== null}>
+            <RotateCw size={14} strokeWidth={ICON_STROKE} aria-hidden /> {busyKey ? 'Nouvel essai…' : 'Réessayer'}
+          </button>
         }
       >
-        La borne {current.chargerId} n’a pas répondu. Elle reste gardée pour vous : réessayez dans un instant.
         <StartErrorBanner error={error} />
       </Step>
     )
@@ -127,55 +122,38 @@ export function NextStep({ stations, userPosition }: { stations: Station[]; user
       <Step
         tone="warning"
         icon={<FileWarning size={20} strokeWidth={ICON_STROKE} />}
-        title={`Facture n° ${pendingInvoice.id} en attente des mesures`}
+        title={`Facture n° ${pendingInvoice.id} en attente d’énergie`}
+        detail="Le service de mesure était indisponible à l’arrêt"
         actions={
-          <>
-            <button type="button" className="btn btn--primary btn--small" onClick={recalculate} disabled={recalculating}>
-              <RotateCw size={16} strokeWidth={ICON_STROKE} aria-hidden /> {recalculating ? 'Calcul…' : 'Recalculer'}
-            </button>
-            <Link to={`/factures/${pendingInvoice.id}`} className="btn btn--ghost btn--small">
-              Voir la facture
-            </Link>
-          </>
+          <button type="button" className="btn btn--primary btn--small" onClick={recalculate} disabled={recalculating}>
+            <RotateCw size={14} strokeWidth={ICON_STROKE} aria-hidden /> {recalculating ? 'Calcul…' : 'Recalculer'}
+          </button>
         }
       >
-        Le service de mesure était indisponible à la fin de la charge : recalculez le montant maintenant.
         <ErrorBanner error={invoiceError} title="Le recalcul a échoué" />
       </Step>
     )
   }
 
-  if (next) {
+  // une reservation dans moins d'une heure devient la prochaine etape ; plus tard, elle reste dans Reservations
+  if (next && new Date(next.startTime ?? 0).getTime() - now < SOON_MS) {
     return <ReservationStep reservation={next} now={now} start={start} busyKey={busyKey} error={error} stationOf={stationOf} />
   }
 
-  // aucune action en cours : trouver une borne
-  const withAvailable = stations.filter((s) => s.chargers?.some((c) => c.status === 'AVAILABLE'))
-  const nearby = userPosition
-    ? withAvailable.filter(
-        (s) =>
-          s.latitude != null &&
-          s.longitude != null &&
-          distanceKm({ lat: userPosition[0], lng: userPosition[1] }, { lat: s.latitude, lng: s.longitude }) <= NEARBY_KM,
-      )
-    : withAvailable
-  const chargers = nearby.reduce((sum, s) => sum + (s.chargers ?? []).filter((c) => c.status === 'AVAILABLE').length, 0)
+  // aucune action en cours : trouver une borne (chiffres de la station choisie)
+  const counts = stationCounts(selected)
   return (
     <Step
-      icon={<MapPin size={20} strokeWidth={ICON_STROKE} />}
+      icon={<Zap size={22} strokeWidth={2} fill="currentColor" />}
       title="Trouvez une borne disponible"
-      actions={
-        <Link to="/reservations" className="btn btn--ghost btn--small">
-          Réserver pour plus tard
-        </Link>
+      detail={
+        selected
+          ? counts.available > 0
+            ? `${plural(counts.available, 'borne libre')} · ${shortName(selected.name)}`
+            : `Aucune borne libre · ${shortName(selected.name)}`
+          : 'Touchez une épingle sur la carte'
       }
-    >
-      <span className="tabular">
-        {chargers} borne{chargers > 1 ? 's' : ''} disponible{chargers > 1 ? 's' : ''}{' '}
-        {userPosition ? `à moins de ${NEARBY_KM} km` : `dans ${nearby.length} station${nearby.length > 1 ? 's' : ''} sur la carte`}
-      </span>{' '}
-      · touchez une épingle, puis « Charger maintenant ».
-    </Step>
+    />
   )
 }
 
@@ -192,12 +170,10 @@ function ReservationStep({ reservation, now, start, busyKey, error, stationOf }:
   const station = shortName(stationOf(reservation.chargerId)?.name)
   return (
     <Step
+      tone="info"
       icon={<CalendarClock size={20} strokeWidth={ICON_STROKE} />}
-      title={
-        <>
-          Réservation à {formatTime(reservation.startTime)} · {station || reservation.chargerId}
-        </>
-      }
+      title={`Réservation à ${formatTime(reservation.startTime)} · ${station || chargerLabel(reservation.chargerId)}`}
+      detail={`${chargerLabel(reservation.chargerId)} · ${startsIn > 0 ? formatCountdown(startsIn) : 'créneau en cours'}${startable ? '' : ' · démarrage possible 15 min avant'}`}
       actions={
         startable ? (
           <button
@@ -210,16 +186,12 @@ function ReservationStep({ reservation, now, start, busyKey, error, stationOf }:
             {busyKey === `reservation-${reservation.id}` ? 'Démarrage…' : 'Démarrer'}
           </button>
         ) : (
-          <Link to="/reservations" className="btn btn--ghost btn--small">
-            Mes réservations
+          <Link to="/reservations" className="link-button">
+            Mes réservations <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
           </Link>
         )
       }
     >
-      <span className="tabular">
-        Borne {reservation.chargerId} · {startsIn > 0 ? formatCountdown(startsIn) : 'créneau en cours'}
-        {!startable && ' · démarrage possible 15 min avant'}
-      </span>
       <StartErrorBanner error={error} />
     </Step>
   )

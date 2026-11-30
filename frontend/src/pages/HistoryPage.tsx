@@ -1,131 +1,289 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { CalendarClock, ChevronLeft, ChevronRight, Clock3, FileText, History, Zap } from 'lucide-react'
-import { voltpark, type Invoice, type Session } from '../api/voltpark'
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, FileText, Leaf as LeafIcon, Wallet, Zap } from 'lucide-react'
+import type { Invoice, Session, Station } from '../api/voltpark'
+import { Leaf } from '../components/Illustrations'
 import { RequireDriver } from '../components/sessionParts'
-import { CardSkeleton, ErrorBanner, ICON_STROKE, Metric, MetricStrip, PageHeader, Pill } from '../components/ui'
-import { formatDateTime, formatDuration, formatKwh, formatMoney } from '../lib/format'
+import { StatusIconOnly, StatusPill } from '../components/StatusPill'
+import { CardSkeleton, EmptyState, ICON_STROKE, Metric, MetricStrip, PageHeader } from '../components/ui'
+import { chargerLabel, formatDate, formatDuration, formatKwh, formatMoney, shortName } from '../lib/format'
 import { pageMeta } from '../lib/pages'
-import { durationSeconds, isFinished, latestFinished, monthSummary } from '../lib/stats'
-import { SESSION_LABELS, sessionTone } from '../lib/status'
-import { useLoad } from '../lib/useLoad'
-import { InvoicesTab } from './InvoicesPage'
+import { chargeSeconds, isFinished, monthSummary } from '../lib/stats'
+import { INVOICE_STYLES, SESSION_STYLES, type StatusStyle } from '../lib/status'
+import { useCharge } from '../state/ChargeContext'
 
 const PAGE_SIZE = 8
 
-type Tab = 'charges' | 'factures'
+type Tab = 'sessions' | 'factures'
+type Order = 'desc' | 'asc'
 
-function byStartDesc(a: Session, b: Session) {
-  return (b.startedAt ?? '').localeCompare(a.startedAt ?? '')
-}
+const oneDecimal = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-function SessionHistory({ sessions, invoices }: { sessions: Session[]; invoices: Invoice[] }) {
-  const navigate = useNavigate()
-  const [page, setPage] = useState(0)
-  const pages = Math.max(1, Math.ceil(sessions.length / PAGE_SIZE))
-  const current = Math.min(page, pages - 1)
-  const visible = sessions.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE)
-  const invoiceOf = (sessionId?: string) => invoices.find((i) => i.sessionId === sessionId)
-
-  return (
-    <section className="card card--padded" aria-label="Historique des charges">
-      <h2 className="card__title">
-        <History size={20} strokeWidth={ICON_STROKE} aria-hidden /> Charges passées
-        <span className="muted card__count tabular">{sessions.length} charge{sessions.length > 1 ? 's' : ''}</span>
-      </h2>
-      {sessions.length === 0 ? (
-        <p className="muted">Vos charges terminées apparaîtront ici.</p>
-      ) : (
-        <>
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Borne</th>
-                  <th scope="col" className="num">Durée</th>
-                  <th scope="col" className="num">Énergie</th>
-                  <th scope="col">Statut</th>
-                  <th scope="col" className="num">Montant</th>
-                  <th scope="col"><span className="visually-hidden">Facture</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((s) => {
-                  const invoice = invoiceOf(s.id)
-                  return (
-                    <tr key={s.id} className={invoice ? 'is-clickable' : undefined} onClick={() => invoice && navigate(`/factures/${invoice.id}`)}>
-                      <td className="tabular">{formatDateTime(s.startedAt)}</td>
-                      <td>{s.chargerId}</td>
-                      <td className="num">{isFinished(s) ? formatDuration(durationSeconds(s)) : '—'}</td>
-                      <td className="num">{formatKwh(s.totalEnergyKwh)} kWh</td>
-                      <td>
-                        <Pill tone={sessionTone(s.status)}>{SESSION_LABELS[s.status ?? 'COMPLETED']}</Pill>
-                      </td>
-                      <td className="num strong">{invoice ? formatMoney(invoice.totalAmount, invoice.currency) : '—'}</td>
-                      <td className="num">
-                        {invoice ? (
-                          <Link to={`/factures/${invoice.id}`} className="link-button" onClick={(e) => e.stopPropagation()}>
-                            Facture <ChevronRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
-                          </Link>
-                        ) : (
-                          <span className="muted">Sans facture</span>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          {pages > 1 && (
-            <nav className="pager" aria-label="Pages de l’historique">
-              <button type="button" className="icon-button" onClick={() => setPage(current - 1)} disabled={current === 0} aria-label="Page précédente">
-                <ChevronLeft size={18} strokeWidth={ICON_STROKE} />
-              </button>
-              <span className="muted tabular">
-                {current + 1} / {pages}
-              </span>
-              <button type="button" className="icon-button" onClick={() => setPage(current + 1)} disabled={current >= pages - 1} aria-label="Page suivante">
-                <ChevronRight size={18} strokeWidth={ICON_STROKE} />
-              </button>
-            </nav>
-          )}
-        </>
-      )}
-    </section>
-  )
-}
-
-function SessionsSummary({ sessions, invoices }: { sessions: Session[]; invoices: Invoice[] }) {
+/** Indicateurs du mois, communs aux deux onglets. */
+function MonthMetrics({ sessions, invoices }: { sessions: Session[]; invoices: Invoice[] }) {
   const month = monthSummary(sessions, invoices)
-  const finished = sessions.filter(isFinished)
-  const average = finished.length ? finished.reduce((sum, s) => sum + durationSeconds(s), 0) / finished.length : 0
-  const last = latestFinished(sessions)
   return (
-    <MetricStrip>
-      <Metric icon={<Zap size={16} strokeWidth={ICON_STROKE} />} label="Charges ce mois" value={month.sessions} hint={`${finished.length} au total`} />
-      <Metric icon={<Zap size={16} strokeWidth={ICON_STROKE} />} label="Énergie ce mois" value={formatKwh(month.energyKwh)} unit="kWh" />
-      <Metric icon={<Clock3 size={16} strokeWidth={ICON_STROKE} />} label="Durée moyenne" value={formatDuration(average)} hint="par session" />
-      <Metric icon={<CalendarClock size={16} strokeWidth={ICON_STROKE} />} label="Dernière charge" value={last ? formatDateTime(last.startedAt) : '—'} hint={last ? `${formatKwh(last.totalEnergyKwh)} kWh · borne ${last.chargerId}` : undefined} />
+    <MetricStrip label="Ce mois">
+      <Metric icon={<Zap size={20} strokeWidth={2} fill="currentColor" />} label="kWh ce mois" value={oneDecimal.format(month.energyKwh)} />
+      <Metric icon={<Wallet size={20} strokeWidth={ICON_STROKE} />} label="ce mois" value={formatMoney(month.spent).replace(' DT', '')} unit="DT" />
+      <Metric icon={<CalendarDays size={20} strokeWidth={ICON_STROKE} />} label={`session${month.sessions > 1 ? 's' : ''} ce mois`} value={month.sessions} />
+      <Metric icon={<LeafIcon size={20} strokeWidth={ICON_STROKE} />} label="CO₂ évité (estimation)" value={oneDecimal.format(month.co2Kg)} unit="kg" />
     </MetricStrip>
   )
 }
 
-function ChargesTab({ driverId }: { driverId: number }) {
-  const sessions = useLoad(() => voltpark.sessions(driverId), `sessions-${driverId}`)
-  const invoices = useLoad(() => voltpark.invoices(driverId), `invoices-${driverId}`)
+/** Pagination : premiere page, precedente, numeros, suivante. */
+function Pager({ page, pages, onChange, label }: { page: number; pages: number; onChange: (page: number) => void; label: string }) {
+  if (pages <= 1) return null
+  return (
+    <nav className="pager" aria-label={label}>
+      <button type="button" onClick={() => onChange(0)} disabled={page === 0} aria-label="Première page">
+        <ChevronsLeft size={16} strokeWidth={ICON_STROKE} />
+      </button>
+      <button type="button" onClick={() => onChange(page - 1)} disabled={page === 0} aria-label="Page précédente">
+        <ChevronLeft size={16} strokeWidth={ICON_STROKE} />
+      </button>
+      {Array.from({ length: pages }, (_, i) => (
+        <button key={i} type="button" onClick={() => onChange(i)} aria-current={i === page ? 'page' : undefined} aria-label={`Page ${i + 1}`}>
+          {i + 1}
+        </button>
+      ))}
+      <button type="button" onClick={() => onChange(page + 1)} disabled={page >= pages - 1} aria-label="Page suivante">
+        <ChevronRight size={16} strokeWidth={ICON_STROKE} />
+      </button>
+    </nav>
+  )
+}
 
-  if (sessions.error) {
+function usePaging<T>(items: T[]) {
+  const [page, setPage] = useState(0)
+  const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const current = Math.min(page, pages - 1)
+  return { page: current, pages, setPage, visible: items.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE) }
+}
+
+function SortableDate({ order, onToggle }: { order: Order; onToggle: () => void }) {
+  return (
+    <th scope="col" aria-sort={order === 'desc' ? 'descending' : 'ascending'}>
+      <button type="button" className="sort-button" onClick={onToggle}>
+        Date {order === 'desc' ? <ChevronDown size={14} strokeWidth={2} aria-hidden /> : <ChevronUp size={14} strokeWidth={2} aria-hidden />}
+        <span className="visually-hidden">{order === 'desc' ? '(plus récentes d’abord)' : '(plus anciennes d’abord)'}</span>
+      </button>
+    </th>
+  )
+}
+
+function InvoiceLink({ invoice }: { invoice?: Invoice }) {
+  if (!invoice) return <span className="muted">—</span>
+  return (
+    <Link to={`/factures/${invoice.id}`} className="icon-link" aria-label={`Facture n° ${invoice.id}`} onClick={(e) => e.stopPropagation()}>
+      <FileText size={20} strokeWidth={ICON_STROKE} />
+    </Link>
+  )
+}
+
+/** Montant d'une session : celui de sa facture (meme valeur que la facture et le recapitulatif). */
+const amountOf = (invoice?: Invoice) =>
+  !invoice ? '—' : invoice.status === 'PENDING_ENERGY' ? 'en attente' : formatMoney(invoice.totalAmount, invoice.currency)
+
+function SessionsTab({ sessions, invoices, stationOf }: { sessions: Session[]; invoices: Invoice[]; stationOf: (id?: string) => Station | undefined }) {
+  const navigate = useNavigate()
+  const [order, setOrder] = useState<Order>('desc')
+  const past = sessions
+    .filter((s) => s.status !== 'ACTIVE' && s.status !== 'PENDING_START')
+    .sort((a, b) => (order === 'desc' ? -1 : 1) * (a.startedAt ?? '').localeCompare(b.startedAt ?? ''))
+  const { page, pages, setPage, visible } = usePaging(past)
+  const invoiceOf = (sessionId?: string) => invoices.find((i) => i.sessionId === sessionId)
+
+  if (past.length === 0) {
     return (
-      <ErrorBanner
-        error={sessions.error}
-        title="Impossible de charger vos charges"
-        actions={<button type="button" className="btn btn--ghost btn--small" onClick={sessions.reload}>Réessayer</button>}
-      />
+      <div className="card">
+        <EmptyState icon={<Zap size={24} strokeWidth={ICON_STROKE} />} title="Aucune session pour l’instant" text="Vos charges terminées apparaîtront ici." />
+      </div>
     )
   }
-  if (!sessions.data) {
+  return (
+    <>
+      <div className="card table-wrap history-table">
+        <table className="table">
+          <thead>
+            <tr>
+              <SortableDate order={order} onToggle={() => setOrder((o) => (o === 'desc' ? 'asc' : 'desc'))} />
+              <th scope="col">Station</th>
+              <th scope="col" className="num">Énergie</th>
+              <th scope="col" className="num">Durée</th>
+              <th scope="col">Statut</th>
+              <th scope="col" className="num">Montant</th>
+              <th scope="col" className="num">Facture</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((s) => {
+              const invoice = invoiceOf(s.id)
+              return (
+                <tr key={s.id} className={invoice ? 'is-clickable' : undefined} onClick={() => invoice && navigate(`/factures/${invoice.id}`)}>
+                  <td>{formatDate(s.startedAt)}</td>
+                  <td>
+                    <span className="strong">{shortName(stationOf(s.chargerId)?.name) || '—'}</span>
+                    <span className="table__sub">{chargerLabel(s.chargerId)}</span>
+                  </td>
+                  <td className="num">{formatKwh(s.totalEnergyKwh)} kWh</td>
+                  <td className="num">{isFinished(s) ? formatDuration(chargeSeconds(s)) : '—'}</td>
+                  <td>
+                    <StatusPill style={SESSION_STYLES[s.status ?? 'COMPLETED']} small />
+                  </td>
+                  <td className="num strong">{amountOf(invoice)}</td>
+                  <td className="num">
+                    <InvoiceLink invoice={invoice} />
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <ul className="history-cards" aria-label="Sessions">
+        {visible.map((s) => {
+          const invoice = invoiceOf(s.id)
+          const style = SESSION_STYLES[s.status ?? 'COMPLETED']
+          return (
+            <HistoryCard
+              key={s.id}
+              to={invoice ? `/factures/${invoice.id}` : undefined}
+              status={style}
+              title={shortName(stationOf(s.chargerId)?.name) || chargerLabel(s.chargerId)}
+              subtitle={`${formatDate(s.startedAt)} · ${style.label}`}
+              energy={`${formatKwh(s.totalEnergyKwh)} kWh`}
+              amount={amountOf(invoice)}
+            />
+          )
+        })}
+      </ul>
+      <Pager page={page} pages={pages} onChange={setPage} label="Pages de l’historique" />
+    </>
+  )
+}
+
+function InvoicesTab({ sessions, invoices, stationOf }: { sessions: Session[]; invoices: Invoice[]; stationOf: (id?: string) => Station | undefined }) {
+  const navigate = useNavigate()
+  const [order, setOrder] = useState<Order>('desc')
+  const sorted = [...invoices].sort((a, b) => (order === 'desc' ? -1 : 1) * (a.issuedAt ?? '').localeCompare(b.issuedAt ?? ''))
+  const { page, pages, setPage, visible } = usePaging(sorted)
+  const sessionOf = (sessionId?: string) => sessions.find((s) => s.id === sessionId)
+
+  if (invoices.length === 0) {
+    return (
+      <div className="card">
+        <EmptyState
+          icon={<FileText size={24} strokeWidth={ICON_STROKE} />}
+          title="Aucune facture pour l’instant"
+          text="Une facture est créée à la fin de chaque charge."
+          action={
+            <Link to="/" className="btn btn--primary">
+              Trouver une borne
+            </Link>
+          }
+        />
+      </div>
+    )
+  }
+  return (
+    <>
+      <div className="card table-wrap history-table">
+        <table className="table">
+          <thead>
+            <tr>
+              <SortableDate order={order} onToggle={() => setOrder((o) => (o === 'desc' ? 'asc' : 'desc'))} />
+              <th scope="col">N°</th>
+              <th scope="col">Station</th>
+              <th scope="col" className="num">Énergie</th>
+              <th scope="col">Statut</th>
+              <th scope="col" className="num">Montant</th>
+              <th scope="col" className="num">Facture</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((invoice) => {
+              const chargerId = sessionOf(invoice.sessionId)?.chargerId
+              return (
+                <tr key={invoice.id} className="is-clickable" onClick={() => navigate(`/factures/${invoice.id}`)}>
+                  <td>{formatDate(invoice.issuedAt)}</td>
+                  <td>{invoice.id}</td>
+                  <td>
+                    <span className="strong">{shortName(stationOf(chargerId)?.name) || '—'}</span>
+                    {chargerId && <span className="table__sub">{chargerLabel(chargerId)}</span>}
+                  </td>
+                  <td className="num">{formatKwh(invoice.totalEnergyKwh)} kWh</td>
+                  <td>
+                    <StatusPill style={INVOICE_STYLES[invoice.status ?? 'ISSUED']} small />
+                  </td>
+                  <td className="num strong">{amountOf(invoice)}</td>
+                  <td className="num">
+                    <InvoiceLink invoice={invoice} />
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <ul className="history-cards" aria-label="Factures">
+        {visible.map((invoice) => {
+          const chargerId = sessionOf(invoice.sessionId)?.chargerId
+          const style = INVOICE_STYLES[invoice.status ?? 'ISSUED']
+          return (
+            <HistoryCard
+              key={invoice.id}
+              to={`/factures/${invoice.id}`}
+              status={style}
+              title={`Facture n° ${invoice.id}`}
+              subtitle={`${formatDate(invoice.issuedAt)} · ${shortName(stationOf(chargerId)?.name) || style.label}`}
+              energy={`${formatKwh(invoice.totalEnergyKwh)} kWh`}
+              amount={amountOf(invoice)}
+            />
+          )
+        })}
+      </ul>
+      <Pager page={page} pages={pages} onChange={setPage} label="Pages des factures" />
+    </>
+  )
+}
+
+/** Ligne de la liste mobile : pastille d'etat, station, date, energie et montant. */
+function HistoryCard({ to, status, title, subtitle, energy, amount }: {
+  to?: string
+  status: StatusStyle
+  title: string
+  subtitle: string
+  energy: string
+  amount: ReactNode
+}) {
+  const body = (
+    <>
+      <span className={`history-card__icon tone-${status.tone}`} aria-hidden>
+        <StatusIconOnly style={status} />
+      </span>
+      <span className="history-card__text">
+        <strong>{title}</strong>
+        <span className="muted">{subtitle}</span>
+      </span>
+      <span className="history-card__figures">
+        <span className="muted">{energy}</span>
+        <strong>{amount}</strong>
+      </span>
+    </>
+  )
+  return <li>{to ? <Link to={to} className="card history-card">{body}</Link> : <div className="card history-card">{body}</div>}</li>
+}
+
+const TABS: Array<{ id: Tab; label: string }> = [
+  { id: 'sessions', label: 'Sessions' },
+  { id: 'factures', label: 'Factures' },
+]
+
+function HistoryContent({ tab }: { tab: Tab }) {
+  const { sessions, invoices, loaded, stationOf } = useCharge()
+  if (!loaded) {
     return (
       <div className="stack">
         <CardSkeleton lines={2} />
@@ -133,31 +291,29 @@ function ChargesTab({ driverId }: { driverId: number }) {
       </div>
     )
   }
-  const sorted = [...sessions.data].sort(byStartDesc)
-  const past = sorted.filter((s) => s.status !== 'ACTIVE' && s.status !== 'PENDING_START')
   return (
     <div className="stack">
-      <SessionsSummary sessions={sorted} invoices={invoices.data ?? []} />
-      <SessionHistory sessions={past} invoices={invoices.data ?? []} />
+      <MonthMetrics sessions={sessions} invoices={invoices} />
+      {tab === 'factures' ? (
+        <InvoicesTab sessions={sessions} invoices={invoices} stationOf={stationOf} />
+      ) : (
+        <SessionsTab sessions={sessions} invoices={invoices} stationOf={stationOf} />
+      )}
     </div>
   )
 }
 
-const TABS: Array<{ id: Tab; label: string; icon: typeof History }> = [
-  { id: 'charges', label: 'Charges', icon: History },
-  { id: 'factures', label: 'Factures', icon: FileText },
-]
-
-/** Historique et factures : les charges passees et leurs factures, dans deux onglets. */
+/** Historique et factures : les sessions passees et leurs factures, dans deux onglets. */
 export function HistoryPage() {
   const [params, setParams] = useSearchParams()
-  const tab: Tab = params.get('onglet') === 'factures' ? 'factures' : 'charges'
+  const tab: Tab = params.get('onglet') === 'factures' ? 'factures' : 'sessions'
   const meta = pageMeta('/historique')
   return (
-    <>
+    <div className="history-page">
+      <Leaf className="history-page__leaf" />
       <PageHeader title={meta.title} subtitle={meta.subtitle} />
       <div className="tabs" role="tablist" aria-label="Historique et factures">
-        {TABS.map(({ id, label, icon: Icon }) => (
+        {TABS.map(({ id, label }) => (
           <button
             key={id}
             type="button"
@@ -166,17 +322,15 @@ export function HistoryPage() {
             aria-selected={tab === id}
             aria-controls={`panel-${id}`}
             className={`tabs__tab ${tab === id ? 'is-active' : ''}`}
-            onClick={() => setParams(id === 'charges' ? {} : { onglet: id }, { replace: true })}
+            onClick={() => setParams(id === 'sessions' ? {} : { onglet: id }, { replace: true })}
           >
-            <Icon size={16} strokeWidth={ICON_STROKE} aria-hidden /> {label}
+            {label}
           </button>
         ))}
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        <RequireDriver>
-          {(driverId) => (tab === 'factures' ? <InvoicesTab driverId={driverId} /> : <ChargesTab driverId={driverId} />)}
-        </RequireDriver>
+        <RequireDriver>{() => <HistoryContent tab={tab} />}</RequireDriver>
       </div>
-    </>
+    </div>
   )
 }

@@ -1,18 +1,45 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { BadgeCheck, Gauge, Moon, Play, PlugZap, RotateCw, Sun, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, BadgeCheck, Check, Clock3, LoaderCircle, PlugZap, X } from 'lucide-react'
 import type { Charger, Station } from '../api/voltpark'
-import { connectorOf, formatKw, formatMoney, shortName } from '../lib/format'
+import { connectorName, powerLabel } from '../lib/chargers'
+import { chargerLabel, formatMoney, shortName } from '../lib/format'
+import { isOnA1 } from '../lib/regions'
 import { useStartSession } from '../lib/useStartSession'
 import { useDriver } from '../state/DriverContext'
-import { startErrorTitle, StartErrorBanner } from './sessionParts'
-import { Banner, ICON_STROKE, Pill } from './ui'
+import { StationThumb } from './Illustrations'
+import { startErrorTitle } from './sessionParts'
+import { ICON_STROKE, Pill, type PillTone } from './ui'
+
+/** Une ligne d'etat sous "Demarrer la charge" : icone ronde, titre colore, detail et action suivante. */
+function StateRow({ tone, icon, title, children, action, live = 'polite' }: {
+  tone: PillTone
+  icon: ReactNode
+  title: string
+  children?: ReactNode
+  action?: ReactNode
+  live?: 'polite' | 'assertive'
+}) {
+  return (
+    <div className={`state-row state-row--${tone}`} role={live === 'assertive' ? 'alert' : 'status'}>
+      <span className={`state-row__icon tone-${tone}`} aria-hidden>
+        {icon}
+      </span>
+      <div className="state-row__body">
+        <p className="state-row__title">{title}</p>
+        {children && <div className="state-row__text">{children}</div>}
+        {action && <div className="state-row__action">{action}</div>}
+      </div>
+    </div>
+  )
+}
 
 /**
- * Confirmation avant de charger : station, borne, puissance, connecteur, prix et badge du conducteur.
+ * "Charger maintenant" : station, borne, puissance, connecteur, prix et badge du conducteur.
  * "Demarrer la charge" envoie POST /sessions sans reservation, puis ouvre Ma charge.
- * Panneau lateral sur ordinateur, feuille du bas sur mobile. Les refus s'affichent dans la feuille,
- * avec l'action suivante (changer de compte, choisir une autre borne, reessayer).
+ * Panneau lateral sur ordinateur, feuille du bas sur mobile. Sous le bouton, une ligne d'etat :
+ * Demarrage..., Badge refuse (changer de compte), Borne occupee (choisir une autre borne),
+ * Demarrage en attente (reessayer).
  */
 export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
   station: Station
@@ -24,7 +51,8 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
   const { driver, selectDriver } = useDriver()
   const { start, retry, busyKey, error, pending } = useStartSession()
   const startButton = useRef<HTMLButtonElement>(null)
-  const kind = error ? startErrorTitle(error).kind : null
+  const failure = error ? startErrorTitle(error) : null
+  const kind = failure?.kind ?? null
 
   // focus sur l'action principale, Echap ferme, focus rendu a l'element d'origine
   useEffect(() => {
@@ -38,114 +66,152 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
     }
   }, [onClose])
 
-  const connector = charger.connectorType ?? connectorOf(charger.maxPowerKw)
+  const starting = busyKey === charger.id
+  const retrying = pending != null && busyKey === `retry-${pending.id}`
+  const ref = error?.requestId ? <span className="state-row__ref">Réf. {error.requestId.slice(0, 8)}</span> : null
+
+  let state: ReactNode = null
+  if (starting) {
+    state = (
+      <StateRow tone="accent" icon={<LoaderCircle size={20} strokeWidth={2} className="spin" />} title="Démarrage…">
+        La borne vérifie votre badge.
+      </StateRow>
+    )
+  } else if (pending) {
+    state = (
+      <StateRow
+        tone="warning"
+        icon={<Clock3 size={20} strokeWidth={2} />}
+        title="Démarrage en attente"
+        action={
+          <>
+            <button type="button" className="link-button" onClick={() => retry(pending)} disabled={busyKey !== null}>
+              {retrying ? 'Nouvel essai…' : 'Réessayer'}
+            </button>
+            <Link to="/charge" className="link-button link-button--quiet" onClick={onClose}>
+              Voir ma charge
+            </Link>
+          </>
+        }
+      >
+        La passerelle des bornes ne répond pas. La borne reste gardée pour vous : réessayez dans un instant.
+        {ref}
+      </StateRow>
+    )
+  } else if (failure && kind === 'badge') {
+    state = (
+      <StateRow
+        tone="danger"
+        live="assertive"
+        icon={<X size={20} strokeWidth={2.5} />}
+        title={failure.title}
+        action={
+          <button type="button" className="link-button" onClick={() => selectDriver(null)}>
+            Changer de compte
+          </button>
+        }
+      >
+        {failure.hint}
+        {ref}
+      </StateRow>
+    )
+  } else if (failure && kind === 'charger') {
+    state = (
+      <StateRow
+        tone="warning"
+        live="assertive"
+        icon={<AlertTriangle size={20} strokeWidth={2} />}
+        title={failure.title}
+        action={
+          <button type="button" className="link-button" onClick={onChooseAnother}>
+            Choisir une autre borne
+          </button>
+        }
+      >
+        {error?.message}
+        {ref}
+      </StateRow>
+    )
+  } else if (failure) {
+    state = (
+      <StateRow tone="danger" live="assertive" icon={<AlertCircle size={20} strokeWidth={2} />} title={failure.title}>
+        {failure.replaceMessage ? failure.hint : error?.message}
+        {ref}
+      </StateRow>
+    )
+  }
+
+  const refused = kind === 'badge'
 
   return (
     <div className="sheet-layer">
       <button type="button" className="sheet-backdrop" aria-label="Fermer" tabIndex={-1} onClick={onClose} />
-      <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="charge-sheet-title">
+      <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="charge-sheet-title" aria-describedby="charge-sheet-station">
         <span className="sheet__handle" aria-hidden />
         <header className="sheet__header">
-          <div>
-            <p className="muted sheet__eyebrow">Charger maintenant</p>
-            <h2 id="charge-sheet-title">{shortName(station.name)}</h2>
-            <p className="muted">{station.address}</p>
-          </div>
+          <h2 id="charge-sheet-title">Charger maintenant</h2>
           <button type="button" className="icon-button" aria-label="Fermer" onClick={onClose}>
             <X size={20} strokeWidth={ICON_STROKE} />
           </button>
         </header>
 
-        <dl className="sheet__facts">
-          <div>
-            <dt>Borne</dt>
-            <dd>{charger.id}</dd>
+        <div className="sheet__station">
+          <span className="sheet__thumb">
+            <StationThumb />
+          </span>
+          <div id="charge-sheet-station">
+            <h3>{shortName(station.name)}</h3>
+            <p className="muted">{station.address}</p>
+            {isOnA1(station) && (
+              <Pill tone="accent" small>
+                Autoroute A1
+              </Pill>
+            )}
           </div>
-          <div>
-            <dt>
-              <Gauge size={14} strokeWidth={ICON_STROKE} aria-hidden /> Puissance
-            </dt>
-            <dd>{formatKw(charger.maxPowerKw)} kW</dd>
-          </div>
-          <div>
-            <dt>
-              <PlugZap size={14} strokeWidth={ICON_STROKE} aria-hidden /> Connecteur
-            </dt>
-            <dd>{connector}</dd>
-          </div>
-          <div>
-            <dt>
-              <Sun size={14} strokeWidth={ICON_STROKE} aria-hidden /> Heures pleines
-            </dt>
-            <dd>{formatMoney(station.peakPricePerKwh)}/kWh</dd>
-          </div>
-          <div>
-            <dt>
-              <Moon size={14} strokeWidth={ICON_STROKE} aria-hidden /> Heures creuses
-            </dt>
-            <dd>{formatMoney(station.offPeakPricePerKwh)}/kWh</dd>
-          </div>
-          <div>
-            <dt>
-              <BadgeCheck size={14} strokeWidth={ICON_STROKE} aria-hidden /> Badge
-            </dt>
-            <dd>
-              {driver?.badgeId} <span className="muted">· {driver?.name}</span>
-            </dd>
-          </div>
-        </dl>
+        </div>
 
-        {pending ? (
-          <Banner
-            title="Démarrage en attente"
-            actions={
-              <>
-                <button type="button" className="btn btn--primary btn--small" onClick={() => retry(pending)} disabled={busyKey !== null}>
-                  <RotateCw size={16} strokeWidth={ICON_STROKE} aria-hidden />
-                  {busyKey === `retry-${pending.id}` ? 'Nouvel essai…' : 'Réessayer'}
-                </button>
-                <Link to="/charge" className="btn btn--ghost btn--small" onClick={onClose}>
-                  Voir Ma charge
-                </Link>
-              </>
-            }
-          >
-            La borne n’a pas répondu : la passerelle des bornes est injoignable. La borne reste gardée pour vous,
-            réessayez dans un instant.
-          </Banner>
-        ) : (
-          <StartErrorBanner
-            error={error}
-            actions={
-              kind === 'badge' ? (
-                <button type="button" className="btn btn--primary btn--small" onClick={() => selectDriver(null)}>
-                  Changer de compte
-                </button>
-              ) : kind === 'charger' ? (
-                <button type="button" className="btn btn--primary btn--small" onClick={onChooseAnother}>
-                  Choisir une autre borne
-                </button>
-              ) : undefined
-            }
-          />
-        )}
+        <div className="sheet__charger">
+          <p className="sheet__charger-line">
+            <PlugZap size={18} strokeWidth={ICON_STROKE} aria-hidden />
+            <strong>{chargerLabel(charger.id)}</strong>
+            <span aria-hidden>·</span>
+            <span>{powerLabel(charger.maxPowerKw)}</span>
+            <span aria-hidden>·</span>
+            <span>{connectorName(charger)}</span>
+          </p>
+          <p className="sheet__charger-id muted">{charger.id}</p>
+          <p className="sheet__prices">
+            <span>
+              <abbr title="Heures pleines">HP</abbr> <span>{formatMoney(station.peakPricePerKwh)}/kWh</span>
+            </span>
+            <span className="sheet__sep" aria-hidden />
+            <span>
+              <abbr title="Heures creuses">HC</abbr> <span>{formatMoney(station.offPeakPricePerKwh)}/kWh</span>
+            </span>
+          </p>
+        </div>
 
-        {!pending && (
-          <div className="sheet__actions">
-            <button
-              ref={startButton}
-              type="button"
-              className="btn btn--primary btn--block sheet__start"
-              onClick={() => start(charger.id ?? '')}
-              disabled={busyKey !== null || kind === 'charger' || kind === 'badge'}
-            >
-              <Play size={16} strokeWidth={ICON_STROKE} fill="currentColor" aria-hidden />
-              {busyKey === charger.id ? 'Démarrage…' : 'Démarrer la charge'}
-            </button>
-            <p className="muted sheet__note">
-              <Pill tone="neutral">Sans réservation</Pill> La borne vérifie votre badge, puis la charge démarre.
-            </p>
-          </div>
+        <p className={`sheet__badge ${refused ? 'sheet__badge--refused' : ''}`}>
+          <BadgeCheck size={18} strokeWidth={ICON_STROKE} aria-hidden />
+          <span className="sheet__badge-label">Votre badge :</span>
+          <span className="sheet__badge-id">{driver?.badgeId}</span>
+          <span className="sheet__badge-check" aria-label={refused ? 'refusé' : 'badge du compte'}>
+            {refused ? <X size={14} strokeWidth={3} /> : <Check size={14} strokeWidth={3} />}
+          </span>
+        </p>
+
+        <button
+          ref={startButton}
+          type="button"
+          className="btn btn--primary btn--block sheet__start"
+          onClick={() => start(charger.id ?? '')}
+          disabled={busyKey !== null || pending != null || kind === 'charger' || kind === 'badge'}
+        >
+          {starting ? 'Démarrage…' : 'Démarrer la charge'}
+        </button>
+
+        {state ? <div className="sheet__state">{state}</div> : (
+          <p className="sheet__note">Sans réservation : la borne vérifie votre badge, puis la charge démarre.</p>
         )}
       </section>
     </div>

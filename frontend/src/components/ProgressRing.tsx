@@ -1,5 +1,5 @@
-/** Anneau de progression (charge de la batterie) avec un texte au centre. */
-export function ProgressRing({ percent, label, size = 120, stroke = 9 }: {
+/** Anneau de progression (charge de la batterie) avec le pourcentage et un texte au centre. */
+export function ProgressRing({ percent, label, size = 168, stroke = 14 }: {
   percent: number | null
   label?: string
   size?: number
@@ -26,8 +26,9 @@ export function ProgressRing({ percent, label, size = 120, stroke = 9 }: {
         />
       </svg>
       <div className="ring__center">
-        <span className="ring__percent tabular" aria-label={`Batterie ${percent ?? '—'} %`}>
-          {percent == null ? '—' : `${Math.round(value)}%`}
+        <span className="ring__percent" aria-label={`Batterie ${percent ?? '—'} %`}>
+          {percent == null ? '—' : Math.round(value)}
+          {percent != null && <span className="ring__sign">%</span>}
         </span>
         {label && <span className="ring__label">{label}</span>}
       </div>
