@@ -27,7 +27,8 @@ function Invoke-Api {
     try {
         $response = Invoke-WebRequest @params
         $code = [int]$response.StatusCode
-        $content = $response.Content
+        # corps lu en UTF-8 (PowerShell 5.1 suppose ISO-8859-1 sans charset : noms de stations accentues ou en arabe)
+        $content = [System.Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray())
         $location = $response.Headers["Location"]
     } catch {
         if ($null -eq $_.Exception.Response) { throw }
@@ -67,6 +68,7 @@ function Wait-Healthy([string]$Container) {
 }
 
 # Suivi en direct (SSE) pendant N secondes, une ligne par mesure.
+# curl s'arrete sur sa limite de temps (code 28) : c'est la fin normale du suivi.
 function Watch-Live([string]$SessionId, [int]$Seconds) {
     $event = ""
     curl.exe -s -N --max-time $Seconds -H "Accept: text/event-stream" "$Api/sessions/$SessionId/live" | ForEach-Object {
@@ -80,6 +82,9 @@ function Watch-Live([string]$SessionId, [int]$Seconds) {
             }
         }
     }
+    $code = $LASTEXITCODE
+    if ($code -ne 0 -and $code -ne 28) { Stop-Demo "suivi en direct interrompu (curl, code $code)" }
+    $global:LASTEXITCODE = 0
 }
 
 function Get-DriverId([string]$Badge) {

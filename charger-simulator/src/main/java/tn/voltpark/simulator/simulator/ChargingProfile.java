@@ -7,35 +7,51 @@ import java.time.Instant;
 import java.util.Random;
 
 /**
- * Genere des mesures realistes pour une session : puissance entre 7 et 22 kW,
- * reduite au-dessus de 80 % de charge, energie cumulee et soc croissants.
+ * Genere des mesures realistes pour une session sur une borne de puissance maximale donnee :
+ * la puissance de la session est tiree entre 40 % et 95 % de ce maximum, reduite au-dessus de
+ * 80 % de charge, et ne depasse jamais la puissance de la borne. L'energie est integree a partir
+ * de cette puissance ; le soc augmente en consequence.
  */
 class ChargingProfile {
 
     private static final double BATTERY_CAPACITY_KWH = 60.0;
+    /** Borne dont la puissance n'est pas connue (appel sans maxPowerKw) : une borne AC de 22 kW. */
+    static final double DEFAULT_CHARGER_MAX_KW = 22.0;
+    static final double MIN_SHARE = 0.40;
+    static final double MAX_SHARE = 0.95;
 
     private final String sessionId;
     private final String chargerId;
     private final int timeFactor;
     private final Random random;
-    private final double maxPowerKw;
+    private final double chargerMaxKw;
+    private final double targetKw;
 
     private double energyKwh;
     private double soc;
 
-    ChargingProfile(String sessionId, String chargerId, int timeFactor, Random random) {
+    ChargingProfile(String sessionId, String chargerId, Double chargerMaxKw, int timeFactor, Random random) {
         this.sessionId = sessionId;
         this.chargerId = chargerId;
         this.timeFactor = timeFactor;
         this.random = random;
-        this.maxPowerKw = 7 + random.nextDouble() * 15;
+        this.chargerMaxKw = chargerMaxKw != null && chargerMaxKw > 0 ? chargerMaxKw : DEFAULT_CHARGER_MAX_KW;
+        this.targetKw = this.chargerMaxKw * (MIN_SHARE + random.nextDouble() * (MAX_SHARE - MIN_SHARE));
         this.soc = 15 + random.nextInt(30);
+    }
+
+    double chargerMaxKw() {
+        return chargerMaxKw;
+    }
+
+    double targetKw() {
+        return targetKw;
     }
 
     /** Mesure suivante, une seconde reelle (soit timeFactor secondes de charge) apres la precedente. */
     MeterValue next(Instant now) {
         double taper = soc < 80 ? 1.0 : Math.max(0.2, (100 - soc) / 20.0);
-        double powerKw = maxPowerKw * taper * (0.97 + random.nextDouble() * 0.06);
+        double powerKw = Math.min(chargerMaxKw, targetKw * taper * (0.97 + random.nextDouble() * 0.06));
 
         energyKwh += powerKw * timeFactor / 3600.0;
         soc = Math.min(100.0, soc + powerKw * timeFactor / 3600.0 / BATTERY_CAPACITY_KWH * 100);

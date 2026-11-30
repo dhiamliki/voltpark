@@ -42,9 +42,9 @@ public class SimulationManager {
         this.properties = properties;
     }
 
-    /** Demarre l'envoi des mesures pour cette session. */
-    public SimulatedSession start(String sessionId, String chargerId) {
-        SimulatedSession session = new SimulatedSession(sessionId, chargerId, properties.timeFactor(), random);
+    /** Demarre l'envoi des mesures pour cette session, sans depasser la puissance max de la borne (kW, peut etre null). */
+    public SimulatedSession start(String sessionId, String chargerId, Double chargerMaxKw) {
+        SimulatedSession session = new SimulatedSession(sessionId, chargerId, chargerMaxKw, properties.timeFactor(), random);
         if (running.putIfAbsent(sessionId, session) != null) {
             throw new SimulationAlreadyRunningException(sessionId);
         }

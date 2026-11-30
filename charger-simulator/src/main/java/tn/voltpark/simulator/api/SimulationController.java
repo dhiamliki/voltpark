@@ -2,6 +2,7 @@ package tn.voltpark.simulator.api;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,13 +27,14 @@ import java.util.List;
 @RequestMapping("/api/simulations")
 public class SimulationController {
 
-    public record StartSimulationRequest(@NotBlank String sessionId, @NotBlank String chargerId) {
+    /** maxPowerKw : puissance maximale de la borne ; la puissance simulee ne la depasse jamais (22 kW si absente). */
+    public record StartSimulationRequest(@NotBlank String sessionId, @NotBlank String chargerId, @Positive Double maxPowerKw) {
     }
 
-    public record SimulationResponse(String sessionId, String chargerId, Instant startedAt) {
+    public record SimulationResponse(String sessionId, String chargerId, double maxPowerKw, Instant startedAt) {
 
         static SimulationResponse of(SimulatedSession session) {
-            return new SimulationResponse(session.sessionId(), session.chargerId(), session.startedAt());
+            return new SimulationResponse(session.sessionId(), session.chargerId(), session.chargerMaxKw(), session.startedAt());
         }
     }
 
@@ -44,7 +46,7 @@ public class SimulationController {
 
     @PostMapping
     public ResponseEntity<SimulationResponse> start(@Valid @RequestBody StartSimulationRequest request) {
-        SimulatedSession session = manager.start(request.sessionId(), request.chargerId());
+        SimulatedSession session = manager.start(request.sessionId(), request.chargerId(), request.maxPowerKw());
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{sessionId}").buildAndExpand(session.sessionId()).toUri();
         return ResponseEntity.created(location).body(SimulationResponse.of(session));

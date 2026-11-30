@@ -142,6 +142,11 @@ public class Invoice {
         return issuedAt;
     }
 
+    /** Date d'emission (donnees de demonstration : factures passees). */
+    public void setIssuedAt(Instant issuedAt) {
+        this.issuedAt = issuedAt;
+    }
+
     /**
      * Remplace les montants (recalcul d'une facture PENDING_ENERGY) et emet la facture.
      */
@@ -165,7 +170,6 @@ public class Invoice {
         // energie indisponible a l'arret (energy-service injoignable) : montants a recalculer
         PENDING_ENERGY,
         ISSUED,
-        PAID,
         CANCELLED
     }
 }

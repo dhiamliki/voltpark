@@ -86,7 +86,7 @@ docker compose up --build
 | Health charger-gateway-service | http://localhost:8082/actuator/health |
 | Health energy-service | http://localhost:8083/actuator/health |
 
-Le charger-simulator n'est pas exposé sur l'hôte (port 8084 interne : healthcheck et API `/api/simulations` appelée par charger-gateway-service). Par défaut (`SIMULATOR_ENABLED=false`), il n'envoie des mesures que pour les sessions démarrées via session-service ; avec `SIMULATOR_ENABLED=true`, il lance en plus des sessions aléatoires `SIM-...` toutes les `SIMULATOR_INTERVAL_SECONDS` secondes.
+Le charger-simulator n'est pas exposé sur l'hôte (port 8084 interne : healthcheck et API `/api/simulations` appelée par charger-gateway-service). Par défaut (`SIMULATOR_ENABLED=false`), il n'envoie des mesures que pour les sessions démarrées via session-service, avec la puissance maximale de la borne transmise par charger-gateway-service (`maxPowerKw`) : la puissance de chaque session est tirée entre 40 % et 95 % de ce maximum, réduite au-dessus de 80 % de batterie, jamais au-dessus, et l'énergie est intégrée à partir de cette puissance ; avec `SIMULATOR_ENABLED=true`, il lance en plus des sessions aléatoires `SIM-...` toutes les `SIMULATOR_INTERVAL_SECONDS` secondes.
 
 ## API REST (session-service)
 
@@ -96,7 +96,7 @@ Contrat : `session-service/src/main/resources/openapi/openapi.yaml` (copie ident
 |---|---|---|
 | Créer (conducteur, station, borne, réservation) | `POST /api/v1/drivers`, `/stations`, `/chargers`, `/reservations` | 201 + en-tête `Location` |
 | Annuler une réservation | `DELETE /api/v1/reservations/{id}` | 204 sans corps |
-| Démarrer une session | `POST /api/v1/sessions` | 201 + `Location`, statut `ACTIVE` ou `PENDING_START` |
+| Démarrer une session (charge immédiate, ou avec `reservationId`) | `POST /api/v1/sessions` | 201 + `Location`, statut `ACTIVE` ou `PENDING_START` ; sans réservation, 409 si la borne est occupée, hors service ou réservée par un autre conducteur dans les 30 min (`errorCode` `CHARGER_OCCUPIED`, `CHARGER_OUT_OF_SERVICE`, `CHARGER_RESERVED`) |
 | Nouvel essai d'une session `PENDING_START` | `POST /api/v1/sessions/{id}/start-attempts` | 200 `ACTIVE`, 502 si la passerelle est toujours injoignable |
 | Arrêter une session | `PATCH /api/v1/sessions/{id}` avec `{"status":"STOPPED"}` | 200 (`COMPLETED`, ou `CANCELLED` pour une session jamais démarrée), 409 si déjà arrêtée |
 | Suivi en direct | `GET /api/v1/sessions/{id}/live` | flux `text/event-stream` |
@@ -140,6 +140,72 @@ Tests (sans Maven installé) :
 ```bash
 docker run --rm -v "$PWD/api-gateway:/app" -w /app maven:3.9-eclipse-temurin-17 mvn -q test
 ```
+
+## Frontend
+
+Application web du conducteur (`frontend/`) : React 19, TypeScript, Vite, React Router, carte Leaflet (react-leaflet) et icônes lucide-react. Elle n'appelle que l'API Gateway.
+
+![Carte : prochaine étape, filtres, fiche de la station avec « Charger maintenant »](docs/screenshots/carte.png)
+
+**Parcours de charge.** Un seul chemin évident, comme dans les applications de recharge : trouver une borne → charger maintenant → suivre la charge → arrêter → reçu. Réserver pour plus tard reste possible, en option.
+
+1. **Accueil** : sans compte choisi, l'écran « Bienvenue sur VoltPark » présente les comptes de démonstration en cartes 2 × 2 (pastille « Actif », ou « Compte démo · badge bloqué » pour `TAG-BLOCKED` ; le dernier compte utilisé est marqué d'une coche). Il n'y a pas d'authentification : le compte est retenu dans le navigateur (localStorage) et « Changer de compte » est dans le menu de l'avatar.
+2. **Carte** : une épingle ouvre la fiche de la station ; chaque borne libre (« Borne 1 · 50 kW CCS ») a son bouton « Charger maintenant », les autres affichent leur statut (Occupée, Hors service).
+3. **Feuille de confirmation** (panneau à droite sur ordinateur, feuille du bas sur téléphone) : station, borne, puissance, connecteur, prix heures pleines / creuses, badge du conducteur, et un seul bouton « Démarrer la charge » (`POST /sessions` sans réservation). Badge refusé (403), borne occupée ou réservée (409) et démarrage en attente (`PENDING_START`, passerelle injoignable) s'affichent sous le bouton, chacun sur une ligne d'état avec l'action suivante : « Démarrage… », « Badge refusé → Changer de compte », « Borne occupée → Choisir une autre borne », « Démarrage en attente → Réessayer ».
+4. **Ma charge** : en-tête « station · Borne N · CCS 50 kW » avec les pastilles « Live » et « Simulation ×60 » (info-bulle), anneau de batterie et temps restant, puissance, énergie et durée, graphique de puissance avec axes (kW, minutes), et « Arrêter la charge » (bouton rouge à contour, avec confirmation). La puissance affichée ne dépasse jamais la puissance maximale de la borne. La pastille « Simulation ×60 » rappelle que les bornes sont simulées en accéléré : la durée est affichée en temps simulé pour concorder avec les kWh et le %.
+5. **Charge terminée** : ouvert automatiquement après l'arrêt : énergie, durée, HP (kWh × prix) et HC (kWh × prix) avec leur montant, frais d'occupation, total en DT et statut « Émise » ou « En attente d'énergie » (il n'y a pas de paiement dans l'application). Les montants sont ceux calculés par session-service (kWh à 3 décimales, arrondi au millime) : total = HP + HC + occupation, et la ligne de l'historique montre le même montant. Puis « Voir la facture » et « Retour à la carte ». Facture `PENDING_ENERGY` : explication et « Recalculer ».
+
+De la carte à la charge : 3 clics (épingle, « Charger maintenant », « Démarrer la charge »).
+
+| Accueil | Confirmation | Ma charge | Charge terminée |
+|---|---|---|---|
+| ![Accueil : comptes de démonstration](docs/screenshots/welcome.png) | ![Feuille « Charger maintenant »](docs/screenshots/sheet.png) | ![Charge en cours, simulation ×60](docs/screenshots/live.png) | ![Reçu après l’arrêt](docs/screenshots/receipt.png) |
+
+| Badge refusé | Borne occupée | Démarrage en attente | Réservations |
+|---|---|---|---|
+| ![Badge refusé, changer de compte](docs/screenshots/sheet-badge.png) | ![Borne occupée, choisir une autre borne](docs/screenshots/sheet-occupied.png) | ![Passerelle arrêtée, réessayer](docs/screenshots/sheet-pending.png) | ![Réservations](docs/screenshots/reservations.png) |
+
+| Téléphone : carte | Feuille du bas | Ma charge | Reçu | Historique |
+|---|---|---|---|---|
+| ![Carte sur téléphone](docs/screenshots/carte-live-mobile.png) | ![Feuille du bas](docs/screenshots/sheet-mobile.png) | ![Ma charge sur téléphone](docs/screenshots/live-mobile.png) | ![Reçu sur téléphone](docs/screenshots/receipt-mobile.png) | ![Historique sur téléphone](docs/screenshots/historique-mobile.png) |
+
+**Pages**
+
+| Page | Rôle |
+|---|---|
+| Carte (`/`) | Carte « Prochaine étape » posée sur la carte, toujours une seule chose à faire : trouver une borne (bornes libres de la station choisie, mêmes chiffres que sa bulle et sa fiche), réservation dans l'heure (« Démarrer » 15 min avant le créneau), charge en cours, démarrage en attente ou facture à recalculer. Filtres « Toutes », « Autoroute A1 », « Grand Tunis », « Sfax » ; tracé vert de l'A1 ; épingles distinguées par l'icône (éclair = libre, horloge = occupée, croix = hors service) et puce « Légende » ; zoom et localisation. Fiche de la station : illustration, pastille A1, adresse, opérateur, distance (si localisé), Total / Disponibles / Occupées, prix HP et HC par kWh, bornes avec « Charger maintenant », « Réserver pour plus tard ». |
+| Ma charge (`/charge`) | La charge en cours en direct, un démarrage en attente (« Réessayer le démarrage » / « Annuler »), ou comment en lancer une. |
+| Réservations | Quatre indicateurs (À venir, En cours, Terminées, Annulées), formulaire Station / Borne / Date / Heure de début / Durée / Réserver (erreurs de validation sous chaque champ), prochaines réservations avec statut, « Démarrer » (15 min avant le créneau) et « Annuler » (`DELETE`, 204). |
+| Historique et factures (`/historique`) | Onglets Sessions et Factures, indicateurs du mois (kWh, DT, sessions, CO₂ évité), tableau trié par date (cliquer sur « Date » inverse l'ordre), statut, montant de la facture, lien vers la facture, pagination ; liste en cartes sur téléphone. Détail de la facture avec fil d'Ariane. |
+| Paramètres / Profil | Compte courant, raccourcis (Réservations, Historique), changement de compte, création d'un compte et adresse de l'API. |
+
+Chaque page a une phrase d'aide sous son titre. Tant qu'une charge est en cours (ou en attente de démarrage), un bandeau vert sous la barre du haut l'affiche (« Charge en cours · station · % · kW — Voir ma charge → », orange avec « Réessayer » si le démarrage est en attente) et ouvre Ma charge. L'état de la charge est partagé par toute l'application : il est relu au chargement, après chaque action, régulièrement, au retour sur l'onglet et quand un autre onglet signale un changement (`BroadcastChannel`) ; un rafraîchissement, le bouton retour ou un second onglet restent cohérents.
+
+Sur téléphone (moins de 1024 px), la barre latérale est remplacée par un en-tête (logo, notifications, compte) et une barre d'onglets en bas : Carte, Ma charge, Factures, Profil (l'onglet actif en vert). Les réservations sont dans le menu du compte et la page Profil. « Charger maintenant » s'ouvre en feuille du bas.
+
+**Suivi en direct.** L'application ouvre un seul `EventSource` (pour la barre, la carte et Ma charge) sur `GET /api/v1/sessions/{id}/live`. session-service relaie le flux gRPC `WatchSession` d'energy-service en Server-Sent Events : un évènement `progress` par mesure (puissance, énergie, batterie, temps restant), `end` quand la session est clôturée. Chaque mesure met à jour l'anneau, les chiffres et le graphique (composant SVG maison, sans bibliothèque de graphiques). La connexion est fermée à la fin de la charge ou en quittant l'application, ce qui annule l'appel gRPC côté serveur.
+
+**Erreurs.** Toutes les requêtes passent par un seul client (`src/api/client.ts`). Une réponse d'erreur au format ProblemDetail (RFC 7807) devient un message en français : erreurs de validation champ par champ, refus de la borne (`BADGE_REFUSED` → « Badge refusé par la borne. », `CHARGER_OCCUPIED`), messages de nos services, ou message générique selon le statut. Les bandeaux affichent aussi le début de l'en-tête `X-Request-Id` (« Réf. … ») pour retrouver la requête dans les logs.
+
+**Thème.** Toutes les couleurs, rayons, ombres et tailles de texte sont des variables CSS dans `src/styles/theme.css` : fond `#F8FAFC`, surfaces blanches, barre latérale et boutons principaux vert foncé `#0B2F24`, accent `#22C55E` (navigation active, anneau, courbe, tracé de l'A1, épingle choisie, pastilles Live / Actif / Autoroute A1 ; jamais de texte blanc dessus), statuts succès `#16A34A`, avertissement `#F59E0B`, erreur `#EF4444`, info `#3B82F6`, annulée en gris. Les pastilles ont un fond pâle, un texte foncé de la même teinte et une icône (jamais la couleur seule). Rayon 12 px, ombre `0 2px 8px rgba(0,0,0,0.06)`, mode clair. Les autres feuilles de style et les illustrations SVG (accueil, fiche station, dessinées dans le code, sans photo) n'utilisent que ces variables. Police Inter installée avec le projet (`@fontsource/inter`, pas de CDN), chiffres tabulaires.
+
+**Lancer en développement**
+
+```bash
+cd frontend
+npm ci
+VITE_API_BASE_URL=http://localhost:8080/api/v1 npm run dev     # http://localhost:5173
+```
+
+`VITE_API_BASE_URL` est l'URL de la gateway vue par le navigateur ; elle est figée au moment du build (image Docker : argument `VITE_API_BASE_URL`, par défaut `http://localhost:<GATEWAY_HOST_PORT>/api/v1`). Pour `npm run dev`, l'origine `http://localhost:5173` doit être dans `CORS_ALLOWED_ORIGINS` (c'est le cas dans `.env.example`).
+
+**Autres commandes** : `npm test` (Vitest + Testing Library), `npm run build`, `npm run gen:api` (régénère `src/api/schema.d.ts` à partir de `openapi.yaml` de session-service avec openapi-typescript ; le générateur a besoin de l'API de TypeScript 5, il est donc lancé avec `npx` dans un environnement séparé, le projet restant en TypeScript 7).
+
+**Fonds de carte.** Fond clair Esri World Light Gray Canvas, noms de lieux en alphabet latin (attribution affichée en bas de la carte, avec « Bornes : Open Charge Map (CC BY 4.0) »), sans clé d'API. Une autre source peut être choisie au build avec `VITE_MAP_TILES_URL` et `VITE_MAP_TILES_ATTRIBUTION`. Les tuiles demandent un accès à Internet : sans elles, la page affiche la liste des stations. Les épingles trop proches à un niveau de zoom sont écartées en cercle (chaque station garde son épingle).
+
+**Données de démonstration.** Les stations sont des bornes **réelles** de Tunisie, issues d'Open Charge Map (licence CC BY 4.0) : 14 stations publiques et opérationnelles (stations-service, aires d'autoroute, municipalité, centres commerciaux ; sans les concessionnaires), dont 7 aires de l'autoroute A1 Tunis - Sfax, et 28 bornes (fichier partagé `data/stations-tn.json`, voir [data/README.md](data/README.md)). La position, l'opérateur et les connecteurs sont réels ; la disponibilité, les prix et l'occupation sont simulés. Au premier démarrage (bases vides), session-service et charger-gateway-service créent ces stations et bornes avec les mêmes identifiants (`ST-OCM-460375`, `CP-460375-1`), 4 conducteurs (`TAG-BLOCKED` est refusé par les bornes), des sessions et factures sur les 7 derniers jours et quelques réservations. Pour repartir de ces données : `docker compose down -v`.
+
+**Captures d'écran** (`docs/screenshots/`, 1920 × 1080, et 390 × 844 avec le suffixe `-mobile`, prises sur les données de démonstration) : accueil (`welcome`) ; carte (`carte`, `carte-legende`, pendant une charge `carte-live`) ; « Charger maintenant » (`sheet`, `sheet-starting`, badge refusé `sheet-badge`, borne occupée `sheet-occupied`, passerelle des bornes arrêtée `sheet-pending`, `charge-pending`) ; Ma charge (`live`, confirmation `live-confirm`) ; charge terminée (`receipt`) ; `reservations` ; `historique`, `factures`, `facture` ; `profil-mobile`.
 
 ## Répartition des tâches
 
@@ -217,7 +283,7 @@ Les scripts de `scripts/demo/` passent uniquement par l'API Gateway (comme le fr
 
 1. choix du conducteur au badge `TAG-002` (badge autorisé par la borne) ;
 2. liste des stations et des bornes ;
-3. réservation de la borne `CP-TUN-001` ;
+3. réservation de la borne `CP-460375-1` ;
 4. démarrage de la session : session-service crée la session (UUID) et envoie `RemoteStartTransaction` en SOAP avec cet identifiant ; charger-gateway-service accepte et demande au simulateur de charger ; le simulateur envoie une mesure par seconde à energy-service (gRPC `StreamMeterValues`) ;
 5. suivi en direct pendant 15 s : `GET /api/v1/sessions/{id}/live` (Server-Sent Events, relais de `WatchSession`), une ligne par mesure (puissance, énergie, batterie) ;
 6. arrêt avec `PATCH /api/v1/sessions/{id}` et `{"status":"STOPPED"}` : `RemoteStopTransaction` en SOAP (le simulateur ferme son flux, energy-service clôture la session), puis `GetSessionEnergy` en gRPC ;

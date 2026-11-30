@@ -1,0 +1,214 @@
+/*
+ * Theme VoltPark (maquette v2) : toutes les couleurs, rayons, ombres et la typographie sont ici.
+ * Les autres feuilles de style et les illustrations n'utilisent que ces variables (aucune couleur en dur).
+ * Mode clair uniquement.
+ */
+:root {
+  /* Fonds et surfaces */
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --border: rgba(11, 19, 32, 0.08);
+  --border-strong: rgba(11, 19, 32, 0.14);
+
+  /* Barre laterale et boutons principaux */
+  --primary: #0b2f24;
+  --primary-hover: #154536;
+  --on-primary: #ffffff;
+  --on-primary-muted: rgba(255, 255, 255, 0.72);
+  --on-primary-hover: rgba(255, 255, 255, 0.08);
+  --on-primary-border: rgba(255, 255, 255, 0.1);
+
+  /* Texte */
+  --text: #0b1320;
+  --text-secondary: #4b5563;
+  --text-muted: #9ca3af;
+
+  /*
+   * Accent : navigation active, anneau de batterie, courbe, trace de l'A1, epingle choisie,
+   * pastilles "Live" / "Actif" / "Autoroute A1". Jamais de texte blanc sur l'accent :
+   * le texte sur fond pale utilise --accent-ink.
+   */
+  --accent: #22c55e;
+  --accent-tint: #dcfce7;
+  --accent-tint-soft: #f0fdf4;
+  --accent-ink: #15803d;
+  --accent-fill: rgba(34, 197, 94, 0.14);
+
+  /* Statuts : couleur pleine, fond pale et texte fonce de la meme teinte */
+  --success: #16a34a;
+  --success-tint: #dcfce7;
+  --success-ink: #166534;
+  --warning: #f59e0b;
+  --warning-tint: #fef3c7;
+  --warning-ink: #92400e;
+  --danger: #ef4444;
+  --danger-tint: #fee2e2;
+  --danger-ink: #b91c1c;
+  /* rouge du texte et du contour de "Arreter la charge" (contraste suffisant sur blanc) */
+  --danger-text: #dc2626;
+  --info: #3b82f6;
+  --info-tint: #dbeafe;
+  --info-ink: #1d4ed8;
+  --neutral: #9ca3af;
+  --neutral-tint: #f1f5f9;
+  --neutral-ink: #4b5563;
+
+  /* Avatars des comptes (initiales) */
+  --avatar-bg: #64748b;
+  --avatar-ink: #ffffff;
+
+  /* Illustrations dessinees en SVG (collines, arbres, voiture, borne) */
+  --ill-sky: #f0fdf4;
+  --ill-hill-far: #d1e7d9;
+  --ill-hill-mid: #a7d3b5;
+  --ill-hill-near: #6fb88a;
+  --ill-tree: #3f9a62;
+  --ill-tree-dark: #2f7a4c;
+  --ill-trunk: #6b5a4a;
+  --ill-road: #e2e8f0;
+  --ill-road-line: #ffffff;
+  --ill-grass: #86c79c;
+  --ill-car: #ffffff;
+  --ill-car-shade: #e5e7eb;
+  --ill-glass: #1f2937;
+  --ill-wheel: #111827;
+  --ill-charger: #f8fafc;
+  --ill-charger-shade: #cbd5e1;
+  --ill-screen: #0b2f24;
+  --ill-canopy: #0b2f24;
+  --ill-leaf: rgba(34, 197, 94, 0.12);
+
+  /* Fond semi-transparent derriere les panneaux et fenetres */
+  --overlay: rgba(11, 19, 32, 0.36);
+  --skeleton: rgba(11, 19, 32, 0.06);
+  --skeleton-shine: rgba(255, 255, 255, 0.6);
+
+  /* Formes */
+  --radius: 12px;
+  --radius-pill: 999px;
+  --shadow-color: rgba(0, 0, 0, 0.06);
+  --shadow: 0 2px 8px var(--shadow-color);
+
+  /* Espacements */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Typographie : Inter (auto-hebergee), Regular / Medium / Semibold */
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --text-h1: 32px;
+  --text-h2: 20px;
+  --text-lg: 16px;
+  --text-body: 14px;
+  --text-sm: 13px;
+  --text-small: 12px;
+  --text-number: 28px;
+
+  --sidebar-width: 224px;
+  --topbar-height: 72px;
+  --tabbar-height: 64px;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--text-body);
+  line-height: 1.45;
+  font-weight: 400;
+  /* chiffres tabulaires partout : les montants, kWh et durees restent alignes */
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--text-h1);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: var(--text-h2);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+h3 {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.number {
+  font-size: var(--text-number);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.unit {
+  font-size: 0.55em;
+  font-weight: 500;
+  color: var(--text-secondary);
+  letter-spacing: 0;
+}
+
+.muted {
+  color: var(--text-secondary);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

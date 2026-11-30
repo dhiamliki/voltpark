@@ -18,6 +18,7 @@ import tn.voltpark.charger.ws.ChargerStatus;
 
 import java.util.Map;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -57,12 +58,12 @@ class SimulatorNotificationTest {
         client = MockWebServiceClient.createClient(applicationContext);
         chargerRepository.deleteAll();
         badgeRepository.deleteAll();
-        chargerRepository.save(new ChargerStation("CP-SIM-001", ChargerStatus.AVAILABLE));
+        chargerRepository.save(new ChargerStation("CP-SIM-001", ChargerStatus.AVAILABLE, 22.0));
         badgeRepository.save(new AuthorizedBadge("TAG-001", "driver-1", true));
     }
 
     @Test
-    void startAndStopNotifySimulatorWithSessionIdEvenWhenItIsDown() {
+    void startAndStopNotifySimulatorWithSessionIdAndChargerPowerEvenWhenItIsDown() {
         client.sendRequest(withPayload(new StringSource("""
                         <ns2:RemoteStartTransactionRequest xmlns:ns2="http://voltpark.tn/charger/ws">
                             <ns2:chargerId>CP-SIM-001</ns2:chargerId>
@@ -72,7 +73,8 @@ class SimulatorNotificationTest {
                         """)))
                 .andExpect(noFault())
                 .andExpect(xpath("//ns2:status", NS).evaluatesTo("ACCEPTED"));
-        verify(simulatorClient).startSimulation("session-abc", "CP-SIM-001");
+        // la puissance max de la borne est transmise : le simulateur ne la depasse pas
+        verify(simulatorClient).startSimulation("session-abc", "CP-SIM-001", 22.0);
 
         int txId = chargerRepository.findByChargerId("CP-SIM-001").orElseThrow().getCurrentTransactionId();
         client.sendRequest(withPayload(new StringSource("""
@@ -95,6 +97,6 @@ class SimulatorNotificationTest {
                         </ns2:RemoteStartTransactionRequest>
                         """)))
                 .andExpect(noFault());
-        verify(simulatorClient, never()).startSimulation(anyString(), anyString());
+        verify(simulatorClient, never()).startSimulation(anyString(), anyString(), any());
     }
 }
