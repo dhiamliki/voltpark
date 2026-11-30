@@ -20,8 +20,9 @@ Une session de charge porte le meme identifiant dans les trois services :
 1. `session-service` cree la session et genere son identifiant (UUID, champ `ChargingSession.id`),
    par exemple `c00598d9-cf70-419d-900a-e7403c8ddaa9`.
 2. Il l'envoie a la borne dans `RemoteStartTransactionRequest.sessionId` (SOAP, champ optionnel).
-3. `charger-gateway-service` le transmet au simulateur de bornes (`POST /api/simulations`)
-   et le garde en base avec la transaction en cours, pour l'arreter au `RemoteStopTransaction`.
+3. `charger-gateway-service` le transmet au simulateur de bornes (`POST /api/simulations`,
+   avec la puissance maximale de la borne `maxPowerKw` : la puissance simulee reste entre 40 % et
+   95 % de ce maximum) et le garde en base avec la transaction en cours, pour l'arreter au `RemoteStopTransaction`.
 4. La borne (simulateur) envoie ses mesures avec `MeterValue.session_id` = ce meme UUID.
 5. `session-service` lit le bilan avec `GetSessionEnergy(session_id)` a l'arret, et suit la
    session en direct avec `WatchSession(session_id)`.

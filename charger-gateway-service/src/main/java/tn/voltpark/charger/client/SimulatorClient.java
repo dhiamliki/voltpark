@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -32,14 +33,21 @@ public class SimulatorClient {
         this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(requestFactory).build();
     }
 
-    public void startSimulation(String sessionId, String chargerId) {
+    /** maxPowerKw : puissance maximale de la borne, que le simulateur ne depasse pas (omise si inconnue). */
+    public void startSimulation(String sessionId, String chargerId, Double maxPowerKw) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("sessionId", sessionId);
+        body.put("chargerId", chargerId);
+        if (maxPowerKw != null) {
+            body.put("maxPowerKw", maxPowerKw);
+        }
         try {
             restClient.post().uri("/api/simulations")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("sessionId", sessionId, "chargerId", chargerId))
+                    .body(body)
                     .retrieve()
                     .toBodilessEntity();
-            log.info("Simulator started session {} on charger {}", sessionId, chargerId);
+            log.info("Simulator started session {} on charger {} ({} kW max)", sessionId, chargerId, maxPowerKw);
         } catch (Exception e) {
             log.warn("Could not start simulation of session {} on charger {}: {}", sessionId, chargerId, e.getMessage());
         }

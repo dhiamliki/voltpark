@@ -52,17 +52,24 @@ class SimulationControllerTest {
         return "{\"sessionId\":\"" + sessionId + "\",\"chargerId\":\"" + chargerId + "\"}";
     }
 
+    private static String body(String sessionId, String chargerId, double maxPowerKw) {
+        return "{\"sessionId\":\"" + sessionId + "\",\"chargerId\":\"" + chargerId + "\",\"maxPowerKw\":" + maxPowerKw + "}";
+    }
+
     @Test
     void startsAndStopsSeveralSessionsInParallel() throws Exception {
         fakeStreamWaitingForStop();
 
-        mvc.perform(post("/api/simulations").contentType(MediaType.APPLICATION_JSON).content(body("s-1", "CP-460375-1")))
+        mvc.perform(post("/api/simulations").contentType(MediaType.APPLICATION_JSON).content(body("s-1", "CP-460375-1", 50)))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "http://localhost/api/simulations/s-1"))
                 .andExpect(jsonPath("$.sessionId").value("s-1"))
-                .andExpect(jsonPath("$.chargerId").value("CP-460375-1"));
+                .andExpect(jsonPath("$.chargerId").value("CP-460375-1"))
+                .andExpect(jsonPath("$.maxPowerKw").value(50.0));
+        // sans puissance connue : borne AC de 22 kW par defaut
         mvc.perform(post("/api/simulations").contentType(MediaType.APPLICATION_JSON).content(body("s-2", "CP-175672-2")))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.maxPowerKw").value(22.0));
 
         mvc.perform(get("/api/simulations"))
                 .andExpect(status().isOk())
@@ -101,6 +108,8 @@ class SimulationControllerTest {
     @Test
     void validatesRequestBody() throws Exception {
         mvc.perform(post("/api/simulations").contentType(MediaType.APPLICATION_JSON).content("{\"sessionId\":\"\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/simulations").contentType(MediaType.APPLICATION_JSON).content(body("bad", "CP-1", -7)))
                 .andExpect(status().isBadRequest());
     }
 }

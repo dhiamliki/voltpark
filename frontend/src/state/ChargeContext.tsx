@@ -110,7 +110,8 @@ export function ChargeProvider({ children }: { children: ReactNode }) {
     [stations],
   )
 
-  // le simulateur ne connait pas la borne : sa puissance est plafonnee a celle de la borne
+  // filet de securite : le simulateur respecte deja la puissance de la borne (maxPowerKw transmis par
+  // charger-gateway-service), l'affichage ne la depasse jamais quoi qu'il arrive
   const maxKw = stationOf(current?.chargerId)?.chargers?.find((c) => c.id === current?.chargerId)?.maxPowerKw
   const live = useMemo<LiveView>(() => {
     if (!maxKw) return rawLive

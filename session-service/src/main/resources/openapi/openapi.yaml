@@ -1058,7 +1058,7 @@ components:
         status:
           type: string
           description: PENDING_ENERGY si energy-service etait indisponible a l'arret (montants a recalculer)
-          enum: [PENDING_ENERGY, ISSUED, PAID, CANCELLED]
+          enum: [PENDING_ENERGY, ISSUED, CANCELLED]
         issuedAt:
           type: string
           format: date-time

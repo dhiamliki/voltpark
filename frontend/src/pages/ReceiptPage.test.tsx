@@ -77,12 +77,6 @@ describe('Charge terminée', () => {
     expect(screen.getByRole('link', { name: 'Retour à la carte' })).toHaveAttribute('href', '/')
   })
 
-  it('never shows "Payée" (there is no payment in the app)', async () => {
-    renderReceipt('PAID')
-    expect(await screen.findByText('Émise')).toBeInTheDocument()
-    expect(screen.queryByText('Payée')).not.toBeInTheDocument()
-  })
-
   it('an invoice waiting for energy shows the pending status and no amounts', async () => {
     renderReceipt('PENDING_ENERGY')
     expect(await screen.findByText('En attente d’énergie')).toBeInTheDocument()

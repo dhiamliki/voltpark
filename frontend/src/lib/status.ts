@@ -64,7 +64,6 @@ export const SESSION_STYLES: Record<NonNullable<Session['status']>, StatusStyle>
 export const INVOICE_STYLES: Record<NonNullable<Invoice['status']>, StatusStyle> = {
   PENDING_ENERGY: { label: 'En attente d’énergie', tone: 'warning', icon: 'clock' },
   ISSUED: { label: 'Émise', tone: 'success', icon: 'check' },
-  PAID: { label: 'Payée', tone: 'success', icon: 'check' },
   CANCELLED: { label: 'Annulée', tone: 'neutral', icon: 'minus' },
 }
 

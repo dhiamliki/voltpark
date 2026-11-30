@@ -7,7 +7,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Une session simulee en cours : identifiant, borne, profil de charge et signal d'arret.
+ * Une session simulee en cours : identifiant, borne (et sa puissance max), profil de charge et signal d'arret.
  * Le profil est garde ici pour qu'un nouvel essai (retry) reprenne l'energie la ou elle
  * en etait : energy-service refuse une mesure inferieure a la precedente.
  */
@@ -20,10 +20,10 @@ public final class SimulatedSession {
     private final CountDownLatch stopSignal = new CountDownLatch(1);
     private final CompletableFuture<Void> finished = new CompletableFuture<>();
 
-    public SimulatedSession(String sessionId, String chargerId, int timeFactor, Random random) {
+    public SimulatedSession(String sessionId, String chargerId, Double chargerMaxKw, int timeFactor, Random random) {
         this.sessionId = sessionId;
         this.chargerId = chargerId;
-        this.profile = new ChargingProfile(sessionId, chargerId, timeFactor, random);
+        this.profile = new ChargingProfile(sessionId, chargerId, chargerMaxKw, timeFactor, random);
     }
 
     public String sessionId() {
@@ -32,6 +32,11 @@ public final class SimulatedSession {
 
     public String chargerId() {
         return chargerId;
+    }
+
+    /** Puissance maximale de la borne utilisee par la simulation (kW). */
+    public double chargerMaxKw() {
+        return profile.chargerMaxKw();
     }
 
     public Instant startedAt() {

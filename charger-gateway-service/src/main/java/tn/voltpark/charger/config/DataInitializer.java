@@ -36,7 +36,11 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record ConnectionData(int quantity) {
+    record ConnectionData(Double powerKw, int quantity) {
+    }
+
+    /** Borne a creer : statut simule et puissance maximale (kW) du point de charge. */
+    record ChargerSeed(ChargerStatus status, Double maxPowerKw) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -55,8 +59,8 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) {
         if (chargerRepository.count() == 0) {
-            Map<String, ChargerStatus> chargers = chargersFromFile();
-            chargers.forEach((id, status) -> chargerRepository.save(new ChargerStation(id, status)));
+            Map<String, ChargerSeed> chargers = chargersFromFile();
+            chargers.forEach((id, seed) -> chargerRepository.save(new ChargerStation(id, seed.status(), seed.maxPowerKw())));
             log.info("Preloaded {} chargers (Open Charge Map stations) into charger-db", chargers.size());
         }
 
@@ -72,15 +76,15 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     /** Une borne par point de charge : CP-(id Open Charge Map)-(numero dans la station, a partir de 1). */
-    static Map<String, ChargerStatus> chargersFromFile() {
-        Map<String, ChargerStatus> chargers = new LinkedHashMap<>();
+    static Map<String, ChargerSeed> chargersFromFile() {
+        Map<String, ChargerSeed> chargers = new LinkedHashMap<>();
         for (StationData station : readStations()) {
             int index = 0;
             for (ConnectionData connection : station.connections()) {
                 for (int i = 0; i < connection.quantity(); i++) {
                     index++;
                     String id = "CP-" + station.ocmId() + "-" + index;
-                    chargers.put(id, simulatedStatus(id, index));
+                    chargers.put(id, new ChargerSeed(simulatedStatus(id, index), connection.powerKw()));
                 }
             }
         }

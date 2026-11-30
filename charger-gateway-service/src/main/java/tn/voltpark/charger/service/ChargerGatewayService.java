@@ -72,7 +72,7 @@ public class ChargerGatewayService {
 
         // la borne (simulee) commence a envoyer ses mesures pour cette session
         if (request.getSessionId() != null && !request.getSessionId().isBlank()) {
-            simulatorClient.startSimulation(request.getSessionId(), charger.getChargerId());
+            simulatorClient.startSimulation(request.getSessionId(), charger.getChargerId(), charger.getMaxPowerKw());
         }
 
         RemoteStartTransactionResponse response = new RemoteStartTransactionResponse();

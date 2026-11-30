@@ -28,7 +28,7 @@ public class SimulationScheduler {
     @Scheduled(initialDelay = 0, fixedRateString = "${simulator.interval-seconds}", timeUnit = TimeUnit.SECONDS)
     public void simulateSession() {
         SimulatedSession session = new SimulatedSession(
-                "SIM-" + System.currentTimeMillis(), properties.chargerId(), properties.timeFactor(), random);
+                "SIM-" + System.currentTimeMillis(), properties.chargerId(), null, properties.timeFactor(), random);
         streamer.streamSession(session, properties.durationSeconds());
     }
 }

@@ -170,7 +170,6 @@ public class Invoice {
         // energie indisponible a l'arret (energy-service injoignable) : montants a recalculer
         PENDING_ENERGY,
         ISSUED,
-        PAID,
         CANCELLED
     }
 }

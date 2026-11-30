@@ -1225,7 +1225,7 @@ export interface components {
              * @description PENDING_ENERGY si energy-service etait indisponible a l'arret (montants a recalculer)
              * @enum {string}
              */
-            status?: "PENDING_ENERGY" | "ISSUED" | "PAID" | "CANCELLED";
+            status?: "PENDING_ENERGY" | "ISSUED" | "CANCELLED";
             /** Format: date-time */
             issuedAt?: string;
         };

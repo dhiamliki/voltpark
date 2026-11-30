@@ -74,7 +74,7 @@ class MeterValueStreamerTest {
 
     @Test
     void streamsReadingsWithTheGivenSessionIdUntilStopped() throws InterruptedException {
-        manager.start("session-42", "CP-175672-2");
+        manager.start("session-42", "CP-175672-2", 50.0);
         Thread.sleep(2500);
 
         manager.stop("session-42");

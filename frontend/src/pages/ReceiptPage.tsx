@@ -13,12 +13,9 @@ import { INVOICE_STYLES } from '../lib/status'
 import { useLoad } from '../lib/useLoad'
 import { useCharge } from '../state/ChargeContext'
 
-/**
- * Statut affiche sur le recapitulatif : "Emise" ou "En attente d'energie".
- * Il n'y a pas de paiement dans l'application : jamais "Payee" ici.
- */
+/** Statut de la facture a l'arret : "Emise", ou "En attente d'energie" si les mesures manquaient. */
 function receiptStyle(invoice?: Invoice | null) {
-  return invoice?.status === 'PENDING_ENERGY' ? INVOICE_STYLES.PENDING_ENERGY : INVOICE_STYLES.ISSUED
+  return INVOICE_STYLES[invoice?.status ?? 'ISSUED']
 }
 
 /**

@@ -29,16 +29,32 @@ public class ChargerStation {
 
     private Integer connectorId;
 
+    // puissance maximale de la borne (kW), transmise au simulateur
+    private Double maxPowerKw;
+
     private Instant updatedAt;
 
     public ChargerStation() {
     }
 
     public ChargerStation(String chargerId, ChargerStatus status) {
+        this(chargerId, status, null);
+    }
+
+    public ChargerStation(String chargerId, ChargerStatus status, Double maxPowerKw) {
         this.chargerId = chargerId;
         this.status = status;
+        this.maxPowerKw = maxPowerKw;
         this.connectorId = 1;
         this.updatedAt = Instant.now();
+    }
+
+    public Double getMaxPowerKw() {
+        return maxPowerKw;
+    }
+
+    public void setMaxPowerKw(Double maxPowerKw) {
+        this.maxPowerKw = maxPowerKw;
     }
 
     public Long getId() {

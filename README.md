@@ -86,7 +86,7 @@ docker compose up --build
 | Health charger-gateway-service | http://localhost:8082/actuator/health |
 | Health energy-service | http://localhost:8083/actuator/health |
 
-Le charger-simulator n'est pas exposé sur l'hôte (port 8084 interne : healthcheck et API `/api/simulations` appelée par charger-gateway-service). Par défaut (`SIMULATOR_ENABLED=false`), il n'envoie des mesures que pour les sessions démarrées via session-service ; avec `SIMULATOR_ENABLED=true`, il lance en plus des sessions aléatoires `SIM-...` toutes les `SIMULATOR_INTERVAL_SECONDS` secondes.
+Le charger-simulator n'est pas exposé sur l'hôte (port 8084 interne : healthcheck et API `/api/simulations` appelée par charger-gateway-service). Par défaut (`SIMULATOR_ENABLED=false`), il n'envoie des mesures que pour les sessions démarrées via session-service, avec la puissance maximale de la borne transmise par charger-gateway-service (`maxPowerKw`) : la puissance de chaque session est tirée entre 40 % et 95 % de ce maximum, réduite au-dessus de 80 % de batterie, jamais au-dessus, et l'énergie est intégrée à partir de cette puissance ; avec `SIMULATOR_ENABLED=true`, il lance en plus des sessions aléatoires `SIM-...` toutes les `SIMULATOR_INTERVAL_SECONDS` secondes.
 
 ## API REST (session-service)
 
