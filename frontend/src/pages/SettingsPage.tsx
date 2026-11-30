@@ -70,7 +70,7 @@ export function SettingsPage() {
                       <span className="account-row__text">
                         <strong>{d.name}</strong>
                         <span className="muted">
-                          {d.email} · badge {d.badgeId}
+                          {d.email} · <span className="account-row__badge">badge {d.badgeId}</span>
                         </span>
                       </span>
                       {active && (

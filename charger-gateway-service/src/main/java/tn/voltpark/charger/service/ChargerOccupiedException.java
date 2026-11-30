@@ -5,7 +5,7 @@ public class ChargerOccupiedException extends RuntimeException {
     private final Integer currentTransactionId;
 
     public ChargerOccupiedException(String chargerId, Integer currentTransactionId) {
-        super("Borne occupee: " + chargerId + (currentTransactionId != null ? " (transaction active: " + currentTransactionId + ")" : ""));
+        super("Borne occupée: " + chargerId + (currentTransactionId != null ? " (transaction active: " + currentTransactionId + ")" : ""));
         this.chargerId = chargerId;
         this.currentTransactionId = currentTransactionId;
     }

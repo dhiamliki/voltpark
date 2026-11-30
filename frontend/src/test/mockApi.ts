@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
 
-export const driver = { id: 2, name: 'Dhia Mliki', email: 'dhia@voltpark.tn', badgeId: 'TAG-002' }
+export const driver = { id: 2, name: 'Leila Hamdi', email: 'leila.hamdi@voltpark.tn', badgeId: 'TAG-002' }
 
 export const station = {
   id: 12,
@@ -34,7 +34,7 @@ export function mockApi(handler: Handler = () => undefined) {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined
     const custom = handler(url, method, body)
     if (custom) return custom
-    if (url.endsWith('/drivers')) return json([driver, { id: 4, name: 'Youssef Trabelsi', badgeId: 'TAG-BLOCKED' }])
+    if (url.endsWith('/drivers')) return json([driver, { id: 4, name: 'Nour Chaabane', badgeId: 'TAG-BLOCKED' }])
     if (url.endsWith('/stations')) return json([station])
     if (url.includes('/sessions?driverId=')) return json([])
     if (url.includes('/reservations?driverId=')) return json([])

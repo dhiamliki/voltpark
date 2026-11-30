@@ -873,6 +873,7 @@ select.input {
 
 /* ---------- Tableaux ---------- */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -1202,5 +1203,26 @@ select.input {
 
   .tabs__tab {
     flex: 1;
+  }
+}
+
+/* telephones etroits : l'icone de l'indicateur passe au-dessus du chiffre, l'unite peut aller a la ligne */
+@media (max-width: 430px) {
+  .metric {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .metric__icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .metric__value {
+    font-size: 20px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }

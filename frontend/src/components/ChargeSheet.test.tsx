@@ -62,7 +62,7 @@ describe('ChargeSheet (Charger maintenant)', () => {
             {
               type: 'https://voltpark.tn/errors/charger-unavailable',
               status: 409,
-              detail: 'La borne CP-460375-1 est reservee par un autre conducteur a partir de 18:30. Choisissez une autre borne.',
+              detail: 'La borne CP-460375-1 est réservée par un autre conducteur à partir de 18:30. Choisissez une autre borne.',
               errorCode: 'CHARGER_RESERVED',
             },
             409,
@@ -76,7 +76,7 @@ describe('ChargeSheet (Charger maintenant)', () => {
     await userEvent.click(screen.getByRole('button', { name: /Démarrer la charge/ }))
 
     expect(await screen.findByText('Borne réservée')).toBeInTheDocument()
-    expect(screen.getByText(/reservee par un autre conducteur a partir de 18:30/)).toBeInTheDocument()
+    expect(screen.getByText(/réservée par un autre conducteur à partir de 18:30/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Démarrer la charge/ })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Choisir une autre borne' }))
     expect(onChooseAnother).toHaveBeenCalled()
@@ -85,7 +85,7 @@ describe('ChargeSheet (Charger maintenant)', () => {
   it('a refused badge proposes to change account', async () => {
     mockApi((url, method) =>
       method === 'POST' && url.endsWith('/sessions')
-        ? json({ type: 'https://voltpark.tn/errors/charger-fault', status: 403, detail: 'Badge refuse', errorCode: 'BADGE_REFUSED' }, 403)
+        ? json({ type: 'https://voltpark.tn/errors/charger-fault', status: 403, detail: 'Badge refusé', errorCode: 'BADGE_REFUSED' }, 403)
         : undefined,
     )
     renderSheet()

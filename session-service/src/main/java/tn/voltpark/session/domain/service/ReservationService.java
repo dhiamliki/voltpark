@@ -37,13 +37,13 @@ public class ReservationService {
             throw new ResourceNotFoundException("Borne", request.chargerId());
         }
         if (request.endTime().isBefore(request.startTime()) || request.endTime().equals(request.startTime())) {
-            throw new IllegalArgumentException("L'heure de fin doit etre strictement posterieure a l'heure de debut");
+            throw new IllegalArgumentException("L'heure de fin doit être strictement postérieure à l'heure de début");
         }
 
         List<Reservation> conflicts = reservationRepository.findOverlappingReservations(
                 request.chargerId(), request.startTime(), request.endTime());
         if (!conflicts.isEmpty()) {
-            throw new ReservationConflictException("La borne " + request.chargerId() + " est deja reservee sur ce creneau horaire");
+            throw new ReservationConflictException("La borne " + request.chargerId() + " est déjà réservée sur ce créneau horaire");
         }
 
         Reservation reservation = new Reservation(

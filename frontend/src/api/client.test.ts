@@ -15,7 +15,7 @@ describe('ProblemDetail -> ApiError', () => {
         type: 'https://voltpark.tn/errors/validation-error',
         title: 'Erreur de validation',
         status: 400,
-        detail: 'Donnees de requete invalides',
+        detail: 'Données de requête invalides',
         invalidParams: { name: 'Le nom est obligatoire', email: "Format d'email invalide" },
       }),
     )
@@ -51,12 +51,12 @@ describe('ProblemDetail -> ApiError', () => {
         type: 'https://voltpark.tn/errors/reservation-conflict',
         title: 'Conflit de reservation',
         status: 409,
-        detail: 'La borne CP-175672-2 est deja reservee sur ce creneau horaire',
+        detail: 'La borne CP-175672-2 est déjà réservée sur ce créneau horaire',
       }),
     )
 
     expect(error.status).toBe(409)
-    expect(error.message).toBe('La borne CP-175672-2 est deja reservee sur ce creneau horaire')
+    expect(error.message).toBe('La borne CP-175672-2 est déjà réservée sur ce créneau horaire')
     expect(error.fieldErrors).toEqual({})
   })
 
@@ -96,5 +96,18 @@ describe('apiRequest', () => {
   it('a network failure becomes an ApiError with status 0', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
     await expect(apiRequest('/stations')).rejects.toMatchObject({ status: 0 })
+  })
+
+  it('every request has a timeout, with a French message when it expires', async () => {
+    const expired = AbortSignal.abort(new DOMException('délai dépassé', 'TimeoutError'))
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(expired)
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.signal?.aborted) throw init.signal.reason
+      return new Response('[]', { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(apiRequest('/stations')).rejects.toMatchObject({ status: 0, message: expect.stringMatching(/délai dépassé/) })
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(15_000)
   })
 })

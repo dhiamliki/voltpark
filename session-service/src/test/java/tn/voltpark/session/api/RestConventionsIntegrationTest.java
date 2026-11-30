@@ -218,7 +218,7 @@ class RestConventionsIntegrationTest {
     void duplicateEmailOrBadgeReturns409() throws Exception {
         mvc.perform(post("/api/v1/drivers")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(uniqueDriver("dhia@voltpark.tn", "TAG-NEW-1")))
+                        .content(uniqueDriver("leila.hamdi@voltpark.tn", "TAG-NEW-1")))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentType(PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(409));

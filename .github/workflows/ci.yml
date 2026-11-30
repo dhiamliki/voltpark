@@ -85,6 +85,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Contracts and shared data in sync (scripts/check-contracts.sh)
+        run: ./scripts/check-contracts.sh
+
       - name: Create .env from the example
         run: cp .env.example .env
 

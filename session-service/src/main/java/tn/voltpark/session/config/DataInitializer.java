@@ -70,24 +70,27 @@ public class DataInitializer implements CommandLineRunner {
     private record Prices(String base, String peak, String offPeak, String idleFee) {
     }
 
-    /** Session passee : conducteur (index), borne, il y a N jours, heure de debut, duree, energie, part en heures pleines. */
+    /**
+     * Session passee : conducteur (index), borne, il y a N jours, heure de debut (heure de Tunis), duree, energie,
+     * part en heures pleines : part du creneau entre 08:00 et 20:00 (PEAK_START / PEAK_END d'energy-service).
+     */
     private record HistorySeed(int driver, String chargerId, int daysAgo, int hour, int minute,
                                int minutes, String energyKwh, String peakShare) {
     }
 
-    // conducteurs : index 0 = Rafaa (TAG-001), 1 = Dhia (TAG-002), 2 = Sarra (TAG-003)
+    // conducteurs : index 0 = Amine (TAG-001), 1 = Leila (TAG-002), 2 = Karim (TAG-003)
     private static final List<HistorySeed> HISTORY = List.of(
-            new HistorySeed(1, "CP-460375-1", 6, 8, 40, 55, "28.400", "0.90"),   // Shell Sidi Khelifa (A1)
-            new HistorySeed(1, "CP-175677-2", 5, 18, 15, 70, "31.200", "0.55"),  // TotalEnergies L'Aouina
+            new HistorySeed(1, "CP-460375-1", 6, 8, 40, 55, "28.400", "1.00"),   // Shell Sidi Khelifa (A1)
+            new HistorySeed(1, "CP-175677-2", 5, 18, 15, 70, "31.200", "1.00"),  // TotalEnergies L'Aouina
             new HistorySeed(1, "CP-175675-1", 4, 11, 5, 30, "23.900", "1.00"),   // TotalEnergies Grombalia (A1)
             new HistorySeed(1, "CP-175677-1", 3, 21, 30, 120, "12.800", "0.00"), // TotalEnergies L'Aouina
             new HistorySeed(1, "CP-203502-1", 2, 13, 20, 45, "24.300", "1.00"), // Shell Grombalia (A1)
-            new HistorySeed(1, "CP-305758-1", 1, 7, 10, 60, "20.700", "0.40"),  // Station Agil
+            new HistorySeed(1, "CP-305758-1", 1, 7, 10, 60, "20.700", "0.17"),  // Station Agil
             new HistorySeed(0, "CP-175672-3", 6, 12, 0, 35, "52.100", "1.00"),   // El Jem (A1)
             new HistorySeed(0, "CP-175673-3", 4, 16, 45, 40, "31.500", "1.00"),  // Borjine (A1)
             new HistorySeed(0, "CP-305758-1", 2, 20, 30, 90, "17.800", "0.00"), // Station Agil
             new HistorySeed(0, "CP-460463-1", 0, 9, 15, 50, "17.400", "1.00"),  // Shell Bir El Kassaa (A1)
-            new HistorySeed(2, "CP-175670-1", 5, 19, 0, 80, "15.300", "0.30"),   // TotalEnergies RN1 Sfax
+            new HistorySeed(2, "CP-175670-1", 5, 19, 0, 80, "15.300", "0.75"),   // TotalEnergies RN1 Sfax
             new HistorySeed(2, "CP-189069-1", 3, 10, 30, 75, "18.900", "1.00"),  // TotalEnergies Sousse
             new HistorySeed(2, "CP-460271-1", 1, 22, 0, 100, "16.400", "0.00")  // Municipalite de Sfax
     );
@@ -120,11 +123,11 @@ public class DataInitializer implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         if (driverRepository.count() == 0) {
-            driverRepository.save(new Driver("Rafaa Aloui", "rafaa@voltpark.tn", "TAG-001", "+216 20 123 456"));
-            driverRepository.save(new Driver("Dhia Mliki", "dhia@voltpark.tn", "TAG-002", "+216 21 654 321"));
-            driverRepository.save(new Driver("Sarra Ben Ali", "sarra@voltpark.tn", "TAG-003", "+216 22 111 222"));
+            driverRepository.save(new Driver("Amine Gharbi", "amine.gharbi@voltpark.tn", "TAG-001", "+216 20 123 456"));
+            driverRepository.save(new Driver("Leila Hamdi", "leila.hamdi@voltpark.tn", "TAG-002", "+216 21 654 321"));
+            driverRepository.save(new Driver("Karim Jaziri", "karim.jaziri@voltpark.tn", "TAG-003", "+216 22 111 222"));
             // badge bloque par la passerelle des bornes : demonstration du refus (403)
-            driverRepository.save(new Driver("Youssef Trabelsi", "youssef@voltpark.tn", "TAG-BLOCKED", "+216 23 333 444"));
+            driverRepository.save(new Driver("Nour Chaabane", "nour.chaabane@voltpark.tn", "TAG-BLOCKED", "+216 23 333 444"));
             log.info("Preloaded default drivers in session-service");
         }
 

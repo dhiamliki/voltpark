@@ -1,17 +1,24 @@
 # Contrats
 
-- REST (OpenAPI) : `session-service/src/main/resources/openapi/openapi.yaml`
-- SOAP (XSD, WSDL genere) : `charger-gateway-service/src/main/resources/xsd/charger.xsd`
-- gRPC (proto) : `energy-service/src/main/proto/energy/v1/energy.proto`
+| Fichier | Style | Original utilise par les services |
+|---|---|---|
+| `openapi.yaml` | REST | `session-service/src/main/resources/openapi/openapi.yaml` (copie identique) |
+| `charger.xsd` | SOAP | copies identiques dans `charger-gateway-service` et `session-service` (`src/main/resources/xsd/`) |
+| `charger.wsdl` | SOAP | genere par Spring-WS a partir de `charger.xsd`, servi sur http://localhost:8082/ws/charger.wsdl (fichier = export de ce WSDL) |
+| `energy.proto` | gRPC | `energy-service/src/main/proto/energy/v1/energy.proto` (copie identique) |
+
+`scripts/check-contracts.sh` (ou `.ps1`) verifie que toutes les copies sont identiques ; la CI le lance a chaque push.
 
 ## Contrat gRPC partage
 
-L'original de `energy.proto` appartient a `energy-service`. Deux copies existent pour generer les stubs clients :
+L'original de `energy.proto` appartient a `energy-service`. Des copies existent pour generer les stubs clients
+et pour ce dossier :
 
 - `session-service/src/main/proto/energy/v1/energy.proto`
 - `charger-simulator/src/main/proto/energy/v1/energy.proto`
+- `contracts/energy.proto`
 
-Toute modification de l'original doit etre recopiee dans les deux copies, dans le meme commit.
+Toute modification de l'original doit etre recopiee dans toutes les copies, dans le meme commit.
 
 ## Identifiant de session partage
 

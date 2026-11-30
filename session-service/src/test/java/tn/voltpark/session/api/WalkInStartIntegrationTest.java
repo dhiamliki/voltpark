@@ -115,7 +115,7 @@ class WalkInStartIntegrationTest {
         walkIn(2, "CP-175904-1")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("CHARGER_RESERVED"))
-                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("reservee par un autre conducteur")));
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("réservée par un autre conducteur")));
         verify(chargerSoapClient, never()).remoteStartTransaction(eq("CP-175904-1"), anyInt(), anyString(), any(), anyString());
 
         // la reservation de ce meme conducteur ne le bloque pas

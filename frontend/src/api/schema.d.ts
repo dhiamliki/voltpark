@@ -569,7 +569,7 @@ export interface paths {
         put?: never;
         /**
          * Demarre une session de recharge (SOAP RemoteStartTransaction, retry + circuit breaker)
-         * @description La passerelle SOAP accepte : 201, session ACTIVE. Passerelle injoignable (connexion refusee, timeout, 5xx, apres les nouveaux essais) ou circuit ouvert : 201, session PENDING_START (borne gardee pour cette session), a relancer avec POST /sessions/{id}/start-attempts ou a annuler avec PATCH {"status":"STOPPED"}. SOAP Fault de la borne (reponse metier, jamais reessayee) : 404 borne inconnue, 409 borne occupee, 403 badge refuse ; aucune session n'est creee.
+         * @description La passerelle SOAP accepte : 201, session ACTIVE. Passerelle injoignable (connexion refusee, timeout, 5xx, apres les nouveaux essais) ou circuit ouvert : 201, session PENDING_START (borne gardee pour cette session), a relancer avec POST /sessions/{id}/start-attempts ou a annuler avec PATCH {"status":"STOPPED"}. SOAP Fault de la borne (reponse metier, jamais reessayee) : 404 borne inconnue, 409 borne occupee, 403 badge refuse ; aucune session n'est creee. Sans reservationId (charge immediate), la borne doit etre AVAILABLE et ne pas etre reservee par un autre conducteur dans les 30 prochaines minutes ; sinon 409 avant tout appel SOAP, avec errorCode CHARGER_OCCUPIED, CHARGER_OUT_OF_SERVICE ou CHARGER_RESERVED.
          */
         post: {
             parameters: {
@@ -974,11 +974,11 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         DriverRequest: {
-            /** @example Rafaa Aloui */
+            /** @example Amine Gharbi */
             name: string;
             /**
              * Format: email
-             * @example rafaa@voltpark.tn
+             * @example amine.gharbi@voltpark.tn
              */
             email: string;
             /** @example TAG-001 */
@@ -992,9 +992,9 @@ export interface components {
              * @example 1
              */
             id?: number;
-            /** @example Rafaa Aloui */
+            /** @example Amine Gharbi */
             name?: string;
-            /** @example rafaa@voltpark.tn */
+            /** @example amine.gharbi@voltpark.tn */
             email?: string;
             /** @example TAG-001 */
             badgeId?: string;
@@ -1145,7 +1145,7 @@ export interface components {
             chargerId: string;
             /**
              * Format: int64
-             * @description reservation CONFIRMED du meme conducteur sur la meme borne (409 sinon)
+             * @description optionnel. Absent : charge immediate (borne libre et non reservee par un autre conducteur dans les 30 minutes). Present : reservation CONFIRMED du meme conducteur sur la meme borne (409 sinon).
              */
             reservationId?: number | null;
             /** @example 1 */

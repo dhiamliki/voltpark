@@ -688,12 +688,12 @@ components:
         name:
           type: string
           maxLength: 100
-          example: "Rafaa Aloui"
+          example: "Amine Gharbi"
         email:
           type: string
           format: email
           maxLength: 150
-          example: "rafaa@voltpark.tn"
+          example: "amine.gharbi@voltpark.tn"
         badgeId:
           type: string
           maxLength: 50
@@ -712,10 +712,10 @@ components:
           example: 1
         name:
           type: string
-          example: "Rafaa Aloui"
+          example: "Amine Gharbi"
         email:
           type: string
-          example: "rafaa@voltpark.tn"
+          example: "amine.gharbi@voltpark.tn"
         badgeId:
           type: string
           example: "TAG-001"

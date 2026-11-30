@@ -16,15 +16,15 @@ public record StopSessionRequest(
         @NotNull(message = "Le statut cible est obligatoire (STOPPED)")
         ChargingSession.SessionStatus status,
 
-        @PositiveOrZero(message = "L'energie totale doit etre positive")
+        @PositiveOrZero(message = "L'énergie totale doit être positive")
         BigDecimal totalEnergyKwh,
 
-        @PositiveOrZero(message = "L'energie heures pleines doit etre positive")
+        @PositiveOrZero(message = "L'énergie heures pleines doit être positive")
         BigDecimal peakKwh,
 
-        @PositiveOrZero(message = "L'energie heures creuses doit etre positive")
+        @PositiveOrZero(message = "L'énergie heures creuses doit être positive")
         BigDecimal offPeakKwh,
 
-        @PastOrPresent(message = "La fin de charge ne peut pas etre dans le futur")
+        @PastOrPresent(message = "La fin de charge ne peut pas être dans le futur")
         Instant chargeCompletedAt
 ) {}

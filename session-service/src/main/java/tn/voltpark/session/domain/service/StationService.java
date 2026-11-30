@@ -57,7 +57,7 @@ public class StationService {
     @Transactional
     public ChargerResponse createCharger(ChargerRequest request) {
         if (chargerRepository.existsById(request.id())) {
-            throw new ResourceConflictException("Une borne avec cet identifiant existe deja: " + request.id());
+            throw new ResourceConflictException("Une borne avec cet identifiant existe déjà: " + request.id());
         }
         Station station = stationRepository.findById(request.stationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Station", request.stationId()));

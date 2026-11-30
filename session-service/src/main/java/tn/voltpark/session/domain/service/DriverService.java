@@ -23,10 +23,10 @@ public class DriverService {
     @Transactional
     public DriverResponse createDriver(DriverRequest request) {
         if (driverRepository.existsByEmail(request.email())) {
-            throw new ResourceConflictException("Un conducteur avec cet email existe deja: " + request.email());
+            throw new ResourceConflictException("Un conducteur avec cet email existe déjà: " + request.email());
         }
         if (driverRepository.existsByBadgeId(request.badgeId())) {
-            throw new ResourceConflictException("Ce badge RFID est deja utilise: " + request.badgeId());
+            throw new ResourceConflictException("Ce badge RFID est déjà utilisé: " + request.badgeId());
         }
 
         Driver driver = new Driver(request.name(), request.email(), request.badgeId(), request.phoneNumber());

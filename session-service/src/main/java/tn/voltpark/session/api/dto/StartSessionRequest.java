@@ -8,16 +8,16 @@ import jakarta.validation.constraints.Positive;
 
 public record StartSessionRequest(
         @NotNull(message = "L'identifiant du conducteur est obligatoire")
-        @Positive(message = "L'identifiant du conducteur doit etre positif")
+        @Positive(message = "L'identifiant du conducteur doit être positif")
         Long driverId,
 
         @NotBlank(message = "L'identifiant de la borne est obligatoire")
         String chargerId,
 
-        @Positive(message = "L'identifiant de la reservation doit etre positif")
+        @Positive(message = "L'identifiant de la réservation doit être positif")
         Long reservationId,
 
-        @Min(value = 1, message = "Le connecteur doit etre compris entre 1 et 10")
-        @Max(value = 10, message = "Le connecteur doit etre compris entre 1 et 10")
+        @Min(value = 1, message = "Le connecteur doit être compris entre 1 et 10")
+        @Max(value = 10, message = "Le connecteur doit être compris entre 1 et 10")
         Integer connectorId
 ) {}

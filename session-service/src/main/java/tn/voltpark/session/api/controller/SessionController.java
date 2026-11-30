@@ -80,7 +80,7 @@ public class SessionController {
 
     /** Suivi en direct (Server-Sent Events) relaye depuis WatchSession d'energy-service. */
     @Operation(summary = "Suivi en direct de la session (Server-Sent Events)",
-            description = "Evenements progress (LiveProgress), end et error ; l'appel gRPC est annule a la deconnexion.",
+            description = "Évènements progress (LiveProgress), end et error ; l'appel gRPC est annulé à la déconnexion.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "Flux d'evenements",
                             content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,

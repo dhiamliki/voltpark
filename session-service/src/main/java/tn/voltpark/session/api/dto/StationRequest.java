@@ -15,27 +15,27 @@ public record StationRequest(
         @Size(max = 255, message = "L'adresse fait au plus 255 caracteres")
         String address,
 
-        @DecimalMin(value = "-90.0", message = "La latitude doit etre comprise entre -90 et 90")
-        @DecimalMax(value = "90.0", message = "La latitude doit etre comprise entre -90 et 90")
+        @DecimalMin(value = "-90.0", message = "La latitude doit être comprise entre -90 et 90")
+        @DecimalMax(value = "90.0", message = "La latitude doit être comprise entre -90 et 90")
         Double latitude,
 
-        @DecimalMin(value = "-180.0", message = "La longitude doit etre comprise entre -180 et 180")
-        @DecimalMax(value = "180.0", message = "La longitude doit etre comprise entre -180 et 180")
+        @DecimalMin(value = "-180.0", message = "La longitude doit être comprise entre -180 et 180")
+        @DecimalMax(value = "180.0", message = "La longitude doit être comprise entre -180 et 180")
         Double longitude,
 
         @NotNull(message = "Le prix du kWh est obligatoire")
-        @DecimalMin(value = "0.0", message = "Le prix du kWh doit etre positif")
+        @DecimalMin(value = "0.0", message = "Le prix du kWh doit être positif")
         BigDecimal pricePerKwh,
 
         @NotNull(message = "Le prix du kWh en heures pleines est obligatoire")
-        @DecimalMin(value = "0.0", message = "Le prix heures pleines doit etre positif")
+        @DecimalMin(value = "0.0", message = "Le prix heures pleines doit être positif")
         BigDecimal peakPricePerKwh,
 
         @NotNull(message = "Le prix du kWh en heures creuses est obligatoire")
-        @DecimalMin(value = "0.0", message = "Le prix heures creuses doit etre positif")
+        @DecimalMin(value = "0.0", message = "Le prix heures creuses doit être positif")
         BigDecimal offPeakPricePerKwh,
 
         @NotNull(message = "Les frais d'occupation par minute sont obligatoires")
-        @DecimalMin(value = "0.0", message = "Les frais d'occupation doivent etre positifs")
+        @DecimalMin(value = "0.0", message = "Les frais d'occupation doivent être positifs")
         BigDecimal idleFeePerMinute
 ) {}

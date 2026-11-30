@@ -13,12 +13,12 @@ public record ChargerRequest(
         String id,
 
         @NotNull(message = "L'ID de la station est obligatoire")
-        @Positive(message = "L'ID de la station doit etre positif")
+        @Positive(message = "L'ID de la station doit être positif")
         Long stationId,
 
         Charger.ChargerType chargerType,
 
-        @Positive(message = "La puissance maximale doit etre strictement positive")
+        @Positive(message = "La puissance maximale doit être strictement positive")
         @DecimalMax(value = "1000.0", message = "La puissance maximale ne peut pas depasser 1000 kW")
         Double maxPowerKw
 ) {}
