@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { CalendarDays, ChevronDown, History, Settings, Users } from 'lucide-react'
+import { CalendarDays, ChevronDown, Globe, History, LogOut, Settings } from 'lucide-react'
 import { initials } from '../lib/format'
 import { useDriver } from '../state/DriverContext'
 import { ICON_STROKE } from './ui'
 
-/** Avatar du compte (initiales) : nom et badge, Reservations, Historique, Parametres et "Changer de compte". */
+/** Avatar du compte (initiales) : nom et badge, Reservations, Historique, Parametres et deconnexion. */
 export function DriverMenu({ compact = false }: { compact?: boolean }) {
   const { driver, selectDriver } = useDriver()
   const [open, setOpen] = useState(false)
@@ -29,7 +29,16 @@ export function DriverMenu({ compact = false }: { compact?: boolean }) {
     { to: '/reservations', label: 'Réservations', icon: CalendarDays },
     { to: '/historique', label: 'Historique et factures', icon: History },
     { to: '/parametres', label: 'Paramètres', icon: Settings },
+    { to: '/accueil', label: 'Présentation', icon: Globe },
   ]
+
+  if (!driver) {
+    return (
+      <Link to="/parametres" className="btn btn--primary btn--small">
+        {compact ? 'Compte' : 'Connexion / Compte'}
+      </Link>
+    )
+  }
 
   return (
     <div className="driver-menu" ref={ref}>
@@ -67,7 +76,7 @@ export function DriverMenu({ compact = false }: { compact?: boolean }) {
               selectDriver(null)
             }}
           >
-            <Users size={16} strokeWidth={ICON_STROKE} aria-hidden /> Changer de compte
+            <LogOut size={16} strokeWidth={ICON_STROKE} aria-hidden /> Se déconnecter
           </button>
         </div>
       )}

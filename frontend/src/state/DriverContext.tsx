@@ -4,20 +4,16 @@ import { voltpark, type Driver, type DriverRequest } from '../api/voltpark'
 import { readStorage, writeStorage } from '../lib/storage'
 
 const STORAGE_KEY = 'voltpark.driverId'
-/** dernier compte utilise : marque sur l'ecran d'accueil apres "Changer de compte" */
-const LAST_KEY = 'voltpark.lastDriverId'
 
 /**
- * Conducteur courant. Il n'y a pas encore d'authentification : le compte est choisi sur l'ecran
- * d'accueil (ou "Changer de compte" dans le menu de l'avatar) et retenu dans localStorage.
+ * Conducteur courant : le compte est cree ou connecte depuis la page d'accueil ou les parametres
+ * et retenu dans localStorage.
  */
 interface DriverState {
   drivers: Driver[]
   driver: Driver | null
   /** compte choisi (retenu dans localStorage), meme si la liste des conducteurs charge encore */
   selectedId: number | null
-  /** dernier compte utilise (avant "Changer de compte") */
-  lastId: number | null
   loading: boolean
   error: ApiError | null
   selectDriver: (id: number | null) => void
@@ -35,7 +31,6 @@ function storedDriverId(key = STORAGE_KEY): number | null {
 export function DriverProvider({ children }: { children: ReactNode }) {
   const [drivers, setDrivers] = useState<Driver[]>([])
   const [driverId, setDriverId] = useState<number | null>(storedDriverId)
-  const [lastId, setLastId] = useState<number | null>(() => storedDriverId(LAST_KEY))
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<ApiError | null>(null)
   const [version, setVersion] = useState(0)
@@ -66,14 +61,9 @@ export function DriverProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const selectDriver = useCallback((id: number | null) => {
-    const last = id ?? driverId
-    if (last != null) {
-      setLastId(last)
-      writeStorage(LAST_KEY, String(last))
-    }
     setDriverId(id)
     writeStorage(STORAGE_KEY, id === null ? null : String(id))
-  }, [driverId])
+  }, [])
 
   const createDriver = useCallback(
     async (request: DriverRequest) => {
@@ -90,7 +80,6 @@ export function DriverProvider({ children }: { children: ReactNode }) {
       drivers,
       driver: drivers.find((d) => d.id === driverId) ?? null,
       selectedId: driverId,
-      lastId,
       loading,
       error,
       selectDriver,
@@ -100,7 +89,7 @@ export function DriverProvider({ children }: { children: ReactNode }) {
         setVersion((v) => v + 1)
       },
     }),
-    [drivers, driverId, lastId, loading, error, selectDriver, createDriver],
+    [drivers, driverId, loading, error, selectDriver, createDriver],
   )
 
   return <DriverContext.Provider value={value}>{children}</DriverContext.Provider>

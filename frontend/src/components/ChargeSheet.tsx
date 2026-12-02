@@ -68,10 +68,26 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
 
   const starting = busyKey === charger.id
   const retrying = pending != null && busyKey === `retry-${pending.id}`
+  const missingAccount = !driver?.id
   const ref = error?.requestId ? <span className="state-row__ref">Réf. {error.requestId.slice(0, 8)}</span> : null
 
   let state: ReactNode = null
-  if (starting) {
+  if (missingAccount) {
+    state = (
+      <StateRow
+        tone="info"
+        icon={<AlertCircle size={20} strokeWidth={2} />}
+        title="Compte conducteur requis"
+        action={
+          <Link to="/parametres" className="link-button" onClick={onClose}>
+            Créer un compte ou se connecter
+          </Link>
+        }
+      >
+        Créez ou connectez votre compte conducteur pour démarrer une recharge.
+      </StateRow>
+    )
+  } else if (starting) {
     state = (
       <StateRow tone="accent" icon={<LoaderCircle size={20} strokeWidth={2} className="spin" />} title="Démarrage…">
         La borne vérifie votre badge.
@@ -191,21 +207,23 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
           </p>
         </div>
 
-        <p className={`sheet__badge ${refused ? 'sheet__badge--refused' : ''}`}>
-          <BadgeCheck size={18} strokeWidth={ICON_STROKE} aria-hidden />
-          <span className="sheet__badge-label">Votre badge :</span>
-          <span className="sheet__badge-id">{driver?.badgeId}</span>
-          <span className="sheet__badge-check" aria-label={refused ? 'refusé' : 'badge du compte'}>
-            {refused ? <X size={14} strokeWidth={3} /> : <Check size={14} strokeWidth={3} />}
-          </span>
-        </p>
+        {driver?.id && (
+          <p className={`sheet__badge ${refused ? 'sheet__badge--refused' : ''}`}>
+            <BadgeCheck size={18} strokeWidth={ICON_STROKE} aria-hidden />
+            <span className="sheet__badge-label">Votre badge :</span>
+            <span className="sheet__badge-id">{driver.badgeId}</span>
+            <span className="sheet__badge-check" aria-label={refused ? 'refusé' : 'badge du compte'}>
+              {refused ? <X size={14} strokeWidth={3} /> : <Check size={14} strokeWidth={3} />}
+            </span>
+          </p>
+        )}
 
         <button
           ref={startButton}
           type="button"
           className="btn btn--primary btn--block sheet__start"
           onClick={() => start(charger.id ?? '')}
-          disabled={busyKey !== null || pending != null || kind === 'charger' || kind === 'badge'}
+          disabled={missingAccount || busyKey !== null || pending != null || kind === 'charger' || kind === 'badge'}
         >
           {starting ? 'Démarrage…' : 'Démarrer la charge'}
         </button>

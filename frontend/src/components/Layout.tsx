@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { CalendarDays, FileText, History, Map as MapIcon, Search, Settings, UserRound, Zap } from 'lucide-react'
+import { CalendarDays, FileText, Globe, History, Map as MapIcon, Search, Settings, UserRound, Zap } from 'lucide-react'
 import { pageMeta } from '../lib/pages'
 import { useCharge } from '../state/ChargeContext'
 import { useDriver } from '../state/DriverContext'
@@ -54,24 +54,27 @@ function ChargingDot() {
  * sans liens : elle devient active une fois le compte choisi.
  */
 export function Sidebar({ inactive = false }: { inactive?: boolean }) {
+  const { driver } = useDriver()
+  const mapTo = driver ? '/' : '/carte'
   return (
     <aside className="sidebar">
       <Logo dark />
       <nav className="sidebar__nav" aria-label="Navigation principale">
-        {NAV.map(({ to, label, icon: Icon, end }) =>
-          inactive ? (
+        {NAV.map(({ to, label, icon: Icon, end }) => {
+          const target = to === '/' ? mapTo : to
+          return inactive ? (
             <span key={to} className={`nav-item nav-item--static ${to === '/' ? 'active' : ''}`}>
               <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden />
               <span>{label}</span>
             </span>
           ) : (
-            <NavLink key={to} to={to} end={end} className="nav-item">
+            <NavLink key={to} to={target} end={end} className="nav-item">
               <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden />
               <span>{label}</span>
               {to === '/charge' && <ChargingDot />}
             </NavLink>
-          ),
-        )}
+          )
+        })}
       </nav>
       <div className="sidebar__bottom">
         {inactive ? (
@@ -80,10 +83,16 @@ export function Sidebar({ inactive = false }: { inactive?: boolean }) {
             <span>Paramètres</span>
           </span>
         ) : (
-          <NavLink to="/parametres" className="nav-item">
-            <Settings size={18} strokeWidth={ICON_STROKE} aria-hidden />
-            <span>Paramètres</span>
-          </NavLink>
+          <>
+            <NavLink to="/accueil" className="nav-item">
+              <Globe size={18} strokeWidth={ICON_STROKE} aria-hidden />
+              <span>Présentation</span>
+            </NavLink>
+            <NavLink to="/parametres" className="nav-item">
+              <Settings size={18} strokeWidth={ICON_STROKE} aria-hidden />
+              <span>Paramètres</span>
+            </NavLink>
+          </>
         )}
       </div>
     </aside>
@@ -92,8 +101,10 @@ export function Sidebar({ inactive = false }: { inactive?: boolean }) {
 
 function SearchField() {
   const { query, setQuery } = useSearch()
+  const { driver } = useDriver()
   const navigate = useNavigate()
   const location = useLocation()
+  const mapPath = driver ? '/' : '/carte'
   return (
     <label className="search">
       <Search size={18} strokeWidth={ICON_STROKE} aria-hidden />
@@ -104,7 +115,7 @@ function SearchField() {
         value={query}
         onChange={(event) => {
           setQuery(event.target.value)
-          if (location.pathname !== '/') navigate('/')
+          if (location.pathname !== '/' && location.pathname !== '/carte') navigate(mapPath)
         }}
       />
     </label>
@@ -142,12 +153,15 @@ function MobileHeader() {
 
 function TabBar() {
   const { pathname } = useLocation()
+  const { driver } = useDriver()
+  const mapTo = driver ? '/' : '/carte'
   return (
     <nav className="tabbar" aria-label="Onglets">
       {TABS.map(({ to, label, icon: Icon, match }) => {
-        const active = match(pathname)
+        const target = to === '/' ? mapTo : to
+        const active = to === '/' ? pathname === '/' || pathname === '/carte' : match(pathname)
         return (
-          <NavLink key={to} to={to} className={`tabbar__item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
+          <NavLink key={to} to={target} className={`tabbar__item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
             <span className="tabbar__icon">
               <Icon size={22} strokeWidth={active ? 2.25 : ICON_STROKE} aria-hidden />
               {to === '/charge' && <ChargingDot />}
@@ -161,10 +175,11 @@ function TabBar() {
 }
 
 export function Layout() {
+  const { pathname } = useLocation()
   const { driver, selectedId, loading } = useDriver()
   const { current } = useCharge()
-  // pas de compte choisi (ou compte disparu) : ecran d'accueil
-  if (selectedId == null || (!loading && !driver)) return <WelcomePage />
+  // premiere visite sur '/' sans compte : page d'accueil ; '/carte' reste accessible en consultation
+  if (pathname === '/' && (selectedId == null || (!loading && !driver))) return <WelcomePage />
 
   return (
     <div className={`app ${current ? 'app--charging' : ''}`}>

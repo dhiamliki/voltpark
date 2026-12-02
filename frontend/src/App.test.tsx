@@ -6,9 +6,9 @@ import { App } from './App'
 import { ChargeProvider } from './state/ChargeContext'
 import { DriverProvider } from './state/DriverContext'
 import { SearchProvider } from './state/SearchContext'
-import { json, mockApi } from './test/mockApi'
+import { calls, json, mockApi } from './test/mockApi'
 
-function renderApp(path = '/historique') {
+function renderApp(path = '/') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <DriverProvider>
@@ -23,16 +23,59 @@ function renderApp(path = '/historique') {
 }
 
 describe('parcours', () => {
-  it('first visit shows the welcome screen; choosing a demo account opens the app', async () => {
+  it('first visit shows the landing page without demo accounts and navigates between sections', async () => {
     mockApi()
-    renderApp()
+    renderApp('/')
 
     expect(screen.getByRole('heading', { name: 'Bienvenue sur VoltPark' })).toBeInTheDocument()
-    await userEvent.click(await screen.findByRole('button', { name: /Leila Hamdi/ }))
+    expect(screen.queryByText(/Comptes de démonstration/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Nour Chaabane/)).not.toBeInTheDocument()
 
-    expect(localStorage.getItem('voltpark.driverId')).toBe('2')
-    expect(screen.getAllByRole('link', { name: /Historique et factures/ }).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/Changer de conducteur/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'À propos' }))
+    expect(await screen.findByRole('heading', { name: /partenaire de recharge électrique en Tunisie/i })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('link', { name: 'Services' }))
+    expect(await screen.findByRole('heading', { name: /Tout le parcours de recharge/i })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('link', { name: 'Aperçu' }))
+    expect(await screen.findByRole('heading', { name: /Comment fonctionne la plateforme au quotidien/i })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('link', { name: 'Contact' }))
+    expect(await screen.findByRole('heading', { name: /Contacter le service VoltPark/i })).toBeInTheDocument()
+  })
+
+  it('entering the map without an account does not select a demo account and blocks reservations', async () => {
+    mockApi()
+    renderApp('/accueil')
+
+    const enterButtons = await screen.findAllByRole('button', { name: /Accéder à la carte/ })
+    await userEvent.click(enterButtons[0])
+
+    expect(localStorage.getItem('voltpark.driverId')).toBeNull()
+    expect(screen.getAllByRole('link', { name: /Réservations/ }).length).toBeGreaterThan(0)
+
+    await userEvent.click(screen.getAllByRole('link', { name: /Réservations/ })[0])
+    expect(await screen.findByText('Compte conducteur requis')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réserver' })).not.toBeInTheDocument()
+  })
+
+  it('creating an account from the landing page creates a driver and opens the app', async () => {
+    const fetchMock = mockApi((url, method, body) =>
+      method === 'POST' && url.endsWith('/drivers')
+        ? json({ id: 9, ...(body as Record<string, unknown>) }, 201)
+        : undefined,
+    )
+    renderApp('/accueil')
+
+    await userEvent.click(screen.getByRole('button', { name: /Créer un compte/ }))
+    await userEvent.type(screen.getByLabelText('Nom'), 'Sami Ben Ali')
+    await userEvent.type(screen.getByLabelText('Email'), 'sami@voltpark.tn')
+    await userEvent.type(screen.getByLabelText('Badge RFID'), 'VP-999')
+    await userEvent.click(screen.getByRole('button', { name: /Créer le conducteur/ }))
+
+    expect(calls(fetchMock, 'POST', '/drivers')).toHaveLength(1)
+    expect(localStorage.getItem('voltpark.driverId')).toBe('9')
+    expect(await screen.findAllByRole('link', { name: /Historique et factures/ })).not.toHaveLength(0)
   })
 
   it('an active charge shows the sticky bar on other pages', async () => {

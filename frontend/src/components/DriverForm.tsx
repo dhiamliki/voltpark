@@ -45,7 +45,7 @@ export function DriverForm({ onCreated, onCancel }: { onCreated?: () => void; on
       </label>
       <label className="field">
         <span className="field__label">Badge RFID</span>
-        <input className="input" value={values.badgeId} onChange={update('badgeId')} placeholder="TAG-..." />
+        <input className="input" value={values.badgeId} onChange={update('badgeId')} placeholder="Numéro de badge RFID" />
         {fieldError('badgeId')}
       </label>
       <label className="field">

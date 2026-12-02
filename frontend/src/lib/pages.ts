@@ -6,12 +6,13 @@ export interface PageMeta {
 
 const PAGES: Array<[RegExp, PageMeta]> = [
   [/^\/$/, { title: 'Carte', subtitle: 'Trouvez une borne près de vous' }],
+  [/^\/carte/, { title: 'Carte', subtitle: 'Trouvez une borne près de vous' }],
   [/^\/charge\/terminee/, { title: 'Charge terminée', subtitle: 'Le récapitulatif de votre charge et sa facture' }],
   [/^\/charge/, { title: 'Ma charge', subtitle: 'Suivez votre charge en temps réel' }],
   [/^\/reservations/, { title: 'Réservations', subtitle: 'Gérez vos réservations' }],
   [/^\/factures\/.+/, { title: 'Facture', subtitle: 'Le détail d’une charge : énergie, tarifs et frais d’occupation' }],
   [/^\/historique/, { title: 'Historique et factures', subtitle: 'Consultez vos sessions et factures' }],
-  [/^\/parametres/, { title: 'Paramètres', subtitle: 'Votre compte de démonstration et la connexion à l’API' }],
+  [/^\/parametres/, { title: 'Paramètres', subtitle: 'Votre profil conducteur et la connexion à l’API' }],
 ]
 
 export function pageMeta(pathname: string): PageMeta {

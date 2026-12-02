@@ -9,6 +9,7 @@ import { MapPage } from './pages/MapPage'
 import { ReceiptPage } from './pages/ReceiptPage'
 import { ReservationsPage } from './pages/ReservationsPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { WelcomePage } from './pages/WelcomePage'
 
 function NotFound() {
   return (
@@ -30,8 +31,17 @@ function NotFound() {
 export function App() {
   return (
     <Routes>
+      <Route path="accueil" element={<WelcomePage section="home" />} />
+      <Route path="about" element={<WelcomePage section="about" />} />
+      <Route path="a-propos" element={<Navigate to="/about" replace />} />
+      <Route path="services" element={<WelcomePage section="services" />} />
+      <Route path="overview" element={<WelcomePage section="overview" />} />
+      <Route path="apercu" element={<Navigate to="/overview" replace />} />
+      <Route path="contact" element={<WelcomePage section="contact" />} />
+
       <Route element={<Layout />}>
         <Route index element={<MapPage />} />
+        <Route path="carte" element={<MapPage />} />
         <Route path="charge" element={<ChargePage />} />
         <Route path="charge/terminee/:sessionId" element={<ReceiptPage />} />
         <Route path="reservations" element={<ReservationsPage />} />

@@ -7,7 +7,7 @@ const configured = Number(import.meta.env.VITE_SIMULATION_FACTOR)
 export const SIMULATION_FACTOR = Number.isFinite(configured) && configured >= 1 ? configured : 60
 
 export const SIMULATION_HINT =
-  `Les bornes de démonstration sont simulées en accéléré : 1 seconde réelle = ${SIMULATION_FACTOR} secondes de charge. ` +
+  `Les bornes sont simulées en accéléré : 1 seconde réelle = ${SIMULATION_FACTOR} secondes de charge. ` +
   'Énergie, batterie et durée sont affichées en temps simulé.'
 
 /** Duree simulee (secondes) a partir d'une duree reelle (secondes). */
