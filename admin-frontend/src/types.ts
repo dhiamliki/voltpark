@@ -54,7 +54,9 @@ export type Overview = {
     revenue: number
   }
   stationInvoices: {
+    stationId: number
     station: string
+    city: string
     totalAmount: number
     currency: string
   }[]

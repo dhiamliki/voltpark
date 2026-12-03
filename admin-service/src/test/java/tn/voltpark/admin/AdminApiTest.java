@@ -103,7 +103,7 @@ class AdminApiTest {
     void overviewAggregatesSessionServiceData() throws Exception {
         reply("GET /api/v1/drivers", 200, "application/json", "[{\"id\":1},{\"id\":2}]");
         reply("GET /api/v1/stations", 200, "application/json",
-                "[{\"name\":\"Sousse\",\"chargers\":[{\"id\":\"CP-1\"}]}]");
+                "[{\"id\":7,\"name\":\"Sousse\",\"chargers\":[{\"id\":\"CP-1\"}]}]");
         reply("GET /api/v1/sessions", 200, "application/json", "[{\"id\":\"s-1\",\"chargerId\":\"CP-1\"}]");
         reply("GET /api/v1/invoices", 200, "application/json", "[{\"sessionId\":\"s-1\",\"totalAmount\":4.5}]");
 
@@ -112,6 +112,27 @@ class AdminApiTest {
                 .andExpect(jsonPath("$.metrics.driverCount").value(2))
                 .andExpect(jsonPath("$.metrics.revenue").value(4.5))
                 .andExpect(jsonPath("$.stationInvoices[0].station").value("Sousse"));
+    }
+
+    @Test
+    void revenueIsGroupedByStationIdNotByName() throws Exception {
+        reply("GET /api/v1/stations", 200, "application/json", "["
+                + "{\"id\":1,\"name\":\"Route Nationale 1\",\"address\":\"Route Nationale 1, Sfax\",\"chargers\":[{\"id\":\"CP-1\"}]},"
+                + "{\"id\":6,\"name\":\"Route Nationale 1\",\"address\":\"Route Nationale 1, Bouchemma\",\"chargers\":[{\"id\":\"CP-6\"}]}]");
+        reply("GET /api/v1/sessions", 200, "application/json",
+                "[{\"id\":\"s-1\",\"chargerId\":\"CP-1\"},{\"id\":\"s-6\",\"chargerId\":\"CP-6\"}]");
+        reply("GET /api/v1/invoices", 200, "application/json",
+                "[{\"sessionId\":\"s-1\",\"totalAmount\":4.5},{\"sessionId\":\"s-6\",\"totalAmount\":2.0}]");
+
+        mvc.perform(get("/api/admin/overview"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stationInvoices.length()").value(2))
+                .andExpect(jsonPath("$.stationInvoices[0].stationId").value(1))
+                .andExpect(jsonPath("$.stationInvoices[0].city").value("Sfax"))
+                .andExpect(jsonPath("$.stationInvoices[0].totalAmount").value(4.5))
+                .andExpect(jsonPath("$.stationInvoices[1].city").value("Bouchemma"))
+                .andExpect(jsonPath("$.stationInvoices[1].totalAmount").value(2.0))
+                .andExpect(jsonPath("$.metrics.revenue").value(6.5));
     }
 
     @Test

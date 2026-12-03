@@ -2004,6 +2004,10 @@
   background: var(--surface-muted);
 }
 
+.settings__created {
+  grid-column: 1 / -1;
+}
+
 .settings__signin {
   margin-top: var(--space-4);
 }

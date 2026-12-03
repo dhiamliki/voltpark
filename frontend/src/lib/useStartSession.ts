@@ -1,49 +1,37 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
-import { voltpark, type Driver, type Session } from '../api/voltpark'
+import { voltpark, type Session } from '../api/voltpark'
 import { useCharge } from '../state/ChargeContext'
 import { useDriver } from '../state/DriverContext'
 
-/** Conducteur que session-service accepte (compte et badge actifs). */
-const canCharge = (d: Driver) => !d.blocked && d.badgeActive !== false
+/** Choix ou creation d'un compte. */
+export const ACCOUNT_PATH = '/parametres'
 
 /**
  * Demarre une charge (POST /sessions), tout de suite (sans reservation) ou depuis une reservation.
  * ACTIVE : ouvre Ma charge. PENDING_START (passerelle des bornes injoignable) : la session est
  * renvoyee pour proposer "Reessayer" la ou l'utilisateur se trouve. Refus : `error`.
+ * Sans compte choisi, rien n'est envoye : l'utilisateur est dirige vers le choix du compte.
  */
 export function useStartSession() {
   const navigate = useNavigate()
-  const { driver, drivers, reload: reloadDrivers } = useDriver()
+  const { driver } = useDriver()
   const { refresh } = useCharge()
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const [pending, setPending] = useState<Session | null>(null)
 
-  async function resolveDriverId(): Promise<number> {
-    if (driver?.id != null) return driver.id
-    const valid = drivers.find(canCharge) ?? drivers[0]
-    if (valid?.id != null) return valid.id
-    try {
-      const list = await voltpark.drivers()
-      const first = list.find(canCharge) ?? list[0]
-      if (first?.id != null) {
-        reloadDrivers()
-        return first.id
-      }
-    } catch {
-      // repli sur l'identifiant par defaut seed par le backend
-    }
-    return 1
-  }
-
   async function start(chargerId: string, reservationId?: number): Promise<Session | null> {
+    const driverId = driver?.id
+    if (driverId == null) {
+      navigate(ACCOUNT_PATH)
+      return null
+    }
     setBusyKey(reservationId != null ? `reservation-${reservationId}` : chargerId)
     setError(null)
     setPending(null)
     try {
-      const driverId = await resolveDriverId()
       const session = await voltpark.startSession({ driverId, chargerId, reservationId })
       await refresh()
       if (session.status === 'PENDING_START') setPending(session)

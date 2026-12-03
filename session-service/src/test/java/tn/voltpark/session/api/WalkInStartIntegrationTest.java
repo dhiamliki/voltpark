@@ -101,6 +101,21 @@ class WalkInStartIntegrationTest {
     }
 
     @Test
+    void chargingNeedsAnExistingDriver() throws Exception {
+        // sans conducteur : 400, aucun autre conducteur n'est facture
+        mvc.perform(post("/api/v1/sessions").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chargerId\":\"CP-175670-1\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.invalidParams.driverId").exists());
+        // conducteur inconnu : 404
+        walkIn(999999, "CP-175670-1")
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+        verify(chargerSoapClient, never()).remoteStartTransaction(anyString(), anyInt(), anyString(), any(), anyString());
+    }
+
+    @Test
     void blockedDriverCannotStartNewChargingSessions() throws Exception {
         int driverId = createDriver();
         mvc.perform(patch("/api/v1/drivers/{id}/block", driverId)

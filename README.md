@@ -46,7 +46,7 @@ Les ports se changent dans `.env` (`*_HOST_PORT`) : voir « Dépannage ».
 
 ## Comptes de démonstration
 
-Il n'y a pas de mot de passe : on choisit un compte dans « Comptes de démonstration » sur l'écran d'accueil (il est retenu dans le navigateur ; « Se déconnecter » est dans le menu de l'avatar). On peut aussi se connecter par e-mail ou badge dans **Paramètres**.
+Il n'y a pas de mot de passe : on choisit un compte dans « Comptes de démonstration » sur l'écran d'accueil (il est retenu dans le navigateur ; « Se déconnecter » est dans le menu de l'avatar). On peut aussi choisir un compte, se connecter par e-mail ou badge, ou créer un compte dans **Paramètres** (le badge généré est affiché après la création). Les stations se consultent sans compte, mais un compte est obligatoire pour charger : `POST /sessions` sans conducteur donne 400, avec un conducteur inconnu 404.
 
 | Conducteur | Badge | Compte (session-service) | Badge sur les bornes (charger-db) | Ce que le compte montre |
 |---|---|---|---|---|
@@ -158,6 +158,10 @@ L'interface React est servie sur **http://localhost:3001** ; elle utilise `admin
 | Bloquer / débloquer un conducteur | `PATCH /api/admin/drivers/{id}/block` avec `{"blocked":true}` ou `{"blocked":false}` |
 | Activer / désactiver son tag | `PATCH /api/admin/drivers/{id}/badge` avec `{"active":true}` ou `{"active":false}` |
 
+Les revenus sont regroupés par identifiant de station et affichés avec la ville : deux stations s'appellent « Route Nationale 1 ».
+
+![Console d'administration : tableau de bord](docs/screenshots/admin.png)
+
 admin-service limite chaque appel à session-service (connexion 2 s, lecture 5 s : `ADMIN_CONNECT_TIMEOUT_MS`, `ADMIN_READ_TIMEOUT_MS`) et répond toujours en ProblemDetail : erreur de session-service transmise telle quelle (400, 404, 409, 502…), 503 s'il est injoignable, 504 s'il est trop lent. Les origines CORS viennent de `ADMIN_CORS_ALLOWED_ORIGINS` (par défaut la console, sur `ADMIN_FRONTEND_HOST_PORT`, et `http://localhost:5173`).
 
 > **Sécurité :** l'application de démonstration n'a pas d'authentification. Ne publiez pas la console ni son API sur un réseau accessible avant d'avoir ajouté un mécanisme d'authentification et d'autorisation.
@@ -202,15 +206,15 @@ Parcours : **carte → Charger maintenant → Ma charge → Arrêter → Charge 
 
 | Accueil | Charger maintenant | Ma charge | Charge terminée |
 |---|---|---|---|
-| ![Accueil : comptes de démonstration](docs/screenshots/welcome.png) | ![Panneau « Charger maintenant »](docs/screenshots/sheet.png) | ![Charge en cours, simulation ×60](docs/screenshots/live.png) | ![Récapitulatif après l'arrêt](docs/screenshots/receipt.png) |
+| ![Accueil : présentation et comptes de démonstration](docs/screenshots/welcome.png) | ![Panneau « Charger maintenant »](docs/screenshots/sheet.png) | ![Charge en cours, simulation ×60](docs/screenshots/live.png) | ![Récapitulatif après l'arrêt](docs/screenshots/receipt.png) |
 
 | Badge refusé | Borne occupée | Démarrage en attente | Réservations |
 |---|---|---|---|
-| ![Badge refusé, changer de compte](docs/screenshots/sheet-badge.png) | ![Borne occupée, choisir une autre borne](docs/screenshots/sheet-occupied.png) | ![Passerelle arrêtée, réessayer](docs/screenshots/sheet-pending.png) | ![Réservations](docs/screenshots/reservations.png) |
+| ![Sami Riahi : badge refusé par la borne](docs/screenshots/sheet-revoked.png) | ![Borne occupée, choisir une autre borne](docs/screenshots/sheet-occupied.png) | ![Passerelle arrêtée, réessayer](docs/screenshots/sheet-pending.png) | ![Réservations](docs/screenshots/reservations.png) |
 
-| Téléphone : carte | Charger maintenant | Ma charge | Reçu | Historique |
-|---|---|---|---|---|
-| ![Carte sur téléphone](docs/screenshots/carte-live-mobile.png) | ![Feuille du bas](docs/screenshots/sheet-mobile.png) | ![Ma charge sur téléphone](docs/screenshots/live-mobile.png) | ![Reçu sur téléphone](docs/screenshots/receipt-mobile.png) | ![Historique sur téléphone](docs/screenshots/historique-mobile.png) |
+| Téléphone : accueil | Carte | Charger maintenant | Ma charge | Reçu | Historique |
+|---|---|---|---|---|---|
+| ![Accueil sur téléphone](docs/screenshots/welcome-mobile.png) | ![Carte sur téléphone](docs/screenshots/carte-live-mobile.png) | ![Feuille du bas](docs/screenshots/sheet-mobile.png) | ![Ma charge sur téléphone](docs/screenshots/live-mobile.png) | ![Reçu sur téléphone](docs/screenshots/receipt-mobile.png) | ![Historique sur téléphone](docs/screenshots/historique-mobile.png) |
 
 - **Carte** : « Prochaine étape », filtres (Toutes, Autoroute A1, Grand Tunis, Sfax), épingles par état (éclair = libre, horloge = occupée, croix = hors service), fiche de la station (compteurs de bornes, prix HP / HC, « Charger maintenant », « Réserver pour plus tard »). Sans accès aux tuiles, la carte est remplacée par la liste des stations.
 - **Charger maintenant** : borne, puissance, connecteur, prix, badge, puis « Démarrer la charge ». Badge refusé, borne occupée ou réservée, démarrage en attente : une ligne d'état avec l'action suivante (changer de compte ou de badge, choisir une autre borne, réessayer).
@@ -226,7 +230,7 @@ Toutes les couleurs et tailles sont des variables CSS (`frontend/src/styles/them
 |---|---|---|
 | session-service | `mvn test` | tarification, réservations, client SOAP (résilience), client gRPC, intégration REST (MockMvc), contrat OpenAPI |
 | admin-service | `mvn test` | API d'administration (MockMvc) avec un faux session-service : agrégation, erreurs, délais, CORS |
-| admin-frontend | `npm ci && npm test && npm run build` | Vitest + Testing Library (page Conducteurs), vérification TypeScript et build Vite |
+| admin-frontend | `npm ci && npm test && npm run build` | Vitest + Testing Library (pages Conducteurs et Facturation), vérification TypeScript et build Vite |
 | charger-gateway-service | `mvn test` | intégration SOAP (MockWebServiceClient), badges stricts et `RegisterBadge`, transactions, données des bornes |
 | energy-service | `mvn test` | heures pleines / creuses, validation des mesures, intégration gRPC (serveur en mémoire) |
 | api-gateway | `mvn test` | routes, `X-Request-Id`, en-têtes `X-Forwarded-*`, CORS, retry des GET seulement, fallback 503, flux SSE sans délai global |

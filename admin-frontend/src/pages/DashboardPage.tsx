@@ -4,7 +4,7 @@ import { PageHeader } from '../components/PageHeader'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { StatCard } from '../components/StatCard'
 import { useAdminOverview } from '../hooks/useAdminOverview'
-import { formatDate, formatMoney } from '../utils/format'
+import { formatDate, formatMoney, stationLabel } from '../utils/format'
 
 export function DashboardPage() {
   const { data, error, loading, reload } = useAdminOverview()
@@ -43,8 +43,8 @@ export function DashboardPage() {
                     .map((row) => {
                       const max = Math.max(...data.stationInvoices.map((item) => item.totalAmount), 1)
                       return (
-                        <div className="revenue-row" key={row.station}>
-                          <div className="revenue-label"><strong>{row.station}</strong><span>{formatMoney(row.totalAmount)}</span></div>
+                        <div className="revenue-row" key={row.stationId}>
+                          <div className="revenue-label"><strong>{stationLabel(row.station, row.city)}</strong><span>{formatMoney(row.totalAmount)}</span></div>
                           <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.max((row.totalAmount / max) * 100, 2)}%` }} /></div>
                         </div>
                       )

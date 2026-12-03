@@ -71,20 +71,24 @@ describe('parcours', () => {
     expect(screen.queryByRole('button', { name: 'Réserver' })).not.toBeInTheDocument()
   })
 
-  it('creating an account from settings selects the new driver', async () => {
+  it('creating an account from settings selects the new driver and shows its generated badge', async () => {
     const fetchMock = mockApi((url, method, body) =>
       method === 'POST' && url.endsWith('/drivers')
-        ? json({ id: 9, ...(body as Record<string, unknown>) }, 201)
+        ? json({ id: 9, badgeId: 'TAG-006', ...(body as Record<string, unknown>) }, 201)
         : undefined,
     )
     renderApp('/parametres')
 
     await userEvent.type(screen.getByLabelText('Nom'), 'Sami Ben Ali')
     await userEvent.type(screen.getByLabelText('Email'), 'sami@voltpark.tn')
-    await userEvent.type(screen.getByLabelText('Badge RFID'), 'VP-999')
+    expect(screen.queryByLabelText('Badge RFID')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Créer le conducteur/ }))
 
-    expect(calls(fetchMock, 'POST', '/drivers')).toHaveLength(1)
+    const posts = calls(fetchMock, 'POST', '/drivers')
+    expect(posts).toHaveLength(1)
+    expect(JSON.parse(String(posts[0][1]?.body))).not.toHaveProperty('badgeId')
+    expect(await screen.findByText('Compte créé')).toBeInTheDocument()
+    expect(screen.getByText('TAG-006')).toBeInTheDocument()
     expect(localStorage.getItem('voltpark.driverId')).toBe('9')
     expect(await screen.findAllByRole('link', { name: /Historique et factures/ })).not.toHaveLength(0)
   })

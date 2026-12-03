@@ -142,8 +142,8 @@ export function AboutSection({ onEnterApp }: SectionProps) {
   const commitments = [
     {
       icon: Zap,
-      title: 'Accès direct sans contrainte',
-      text: 'Consultez toutes les stations, lancez une charge, réservez un créneau et suivez vos factures immédiatement depuis le tableau de bord.',
+      title: 'Consultation libre',
+      text: 'Consultez toutes les stations sans compte, puis choisissez ou créez un compte pour charger, réserver et suivre vos factures.',
     },
     {
       icon: Clock,
