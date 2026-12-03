@@ -175,18 +175,31 @@ class ChargerSoapResilienceTest {
     // ------------------------------------------------------------------ API
 
     @Test
-    void blockedBadgeGives403WithoutPendingSessionNorOpenCircuit() throws Exception {
+    void blockedDriverIsRefusedBeforeAnySoapCall() throws Exception {
+        // Nour Chaabane (4) : compte bloque dans session-service
+        mvc.perform(post("/api/v1/sessions").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"driverId\":4,\"chargerId\":\"CP-460375-1\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("DRIVER_BLOCKED"));
+
+        verify(webServiceTemplate, times(0)).marshalSendAndReceive(any());
+    }
+
+    @Test
+    void refusedBadgeGives403WithoutPendingSessionNorOpenCircuit() throws Exception {
         when(webServiceTemplate.marshalSendAndReceive(any()))
-                .thenThrow(soapFault("BadgeRefusedDetail", "BADGE_REFUSED", "Badge refusé: TAG-BLOCKED"));
+                .thenThrow(soapFault("BadgeRefusedDetail", "BADGE_REFUSED", "Badge refusé: TAG-001"));
         long sessionsBefore = sessionRepository.count();
 
         for (int i = 0; i < 3; i++) {
             mvc.perform(post("/api/v1/sessions").contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"driverId\":4,\"chargerId\":\"CP-460375-1\"}"))
+                            .content("{\"driverId\":1,\"chargerId\":\"CP-460375-1\"}"))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.errorCode").value("BADGE_REFUSED"));
         }
 
+        // un appel SOAP par demarrage : aucun nouvel essai
+        verify(webServiceTemplate, times(3)).marshalSendAndReceive(any());
         assertThat(sessionRepository.count()).isEqualTo(sessionsBefore);
         assertThat(circuit.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
         assertThat(chargerRepository.findById("CP-460375-1").orElseThrow().getStatus())

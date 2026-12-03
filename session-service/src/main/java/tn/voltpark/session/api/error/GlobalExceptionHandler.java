@@ -79,11 +79,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    /** Conducteur bloque ou badge desactive dans session-service : 403 avant tout appel SOAP. */
     @ExceptionHandler(DriverAccessDeniedException.class)
     public ProblemDetail handleDriverAccessDenied(DriverAccessDeniedException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
         problem.setTitle("Accès conducteur refusé");
         problem.setType(URI.create("https://voltpark.tn/errors/driver-access-denied"));
+        problem.setProperty("errorCode", ex.getErrorCode());
         problem.setProperty("timestamp", Instant.now());
         return problem;
     }

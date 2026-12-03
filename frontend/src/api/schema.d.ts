@@ -111,7 +111,138 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Met a jour un conducteur */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DriverRequest"];
+                };
+            };
+            responses: {
+                /** @description Conducteur mis a jour */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DriverResponse"];
+                    };
+                };
+                400: components["responses"]["ProblemDetail400"];
+                404: components["responses"]["ProblemDetail404"];
+                /** @description Email ou badge deja utilise */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/drivers/{id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Bloque ou debloque un conducteur
+         * @description Un conducteur bloque ne peut plus reserver ni demarrer de charge : 403 DRIVER_BLOCKED, avant tout appel SOAP. Une session deja en cours n'est pas arretee.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DriverBlockRequest"];
+                };
+            };
+            responses: {
+                /** @description Etat du conducteur */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DriverResponse"];
+                    };
+                };
+                400: components["responses"]["ProblemDetail400"];
+                404: components["responses"]["ProblemDetail404"];
+            };
+        };
+        trace?: never;
+    };
+    "/drivers/{id}/badge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Active ou desactive le badge RFID d'un conducteur
+         * @description Badge desactive dans session-service : 403 BADGE_DISABLED avant tout appel SOAP. La liste des badges autorises par les bornes (charger-db) n'est pas modifiee.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DriverBadgeRequest"];
+                };
+            };
+            responses: {
+                /** @description Etat du conducteur */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DriverResponse"];
+                    };
+                };
+                400: components["responses"]["ProblemDetail400"];
+                404: components["responses"]["ProblemDetail404"];
+            };
+        };
         trace?: never;
     };
     "/stations": {
@@ -463,6 +594,7 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["ProblemDetail400"];
+                403: components["responses"]["ProblemDetail403"];
                 404: components["responses"]["ProblemDetail404"];
                 409: components["responses"]["ProblemDetail409"];
             };
@@ -569,7 +701,7 @@ export interface paths {
         put?: never;
         /**
          * Demarre une session de recharge (SOAP RemoteStartTransaction, retry + circuit breaker)
-         * @description La passerelle SOAP accepte : 201, session ACTIVE. Passerelle injoignable (connexion refusee, timeout, 5xx, apres les nouveaux essais) ou circuit ouvert : 201, session PENDING_START (borne gardee pour cette session), a relancer avec POST /sessions/{id}/start-attempts ou a annuler avec PATCH {"status":"STOPPED"}. SOAP Fault de la borne (reponse metier, jamais reessayee) : 404 borne inconnue, 409 borne occupee, 403 badge refuse ; aucune session n'est creee. Sans reservationId (charge immediate), la borne doit etre AVAILABLE et ne pas etre reservee par un autre conducteur dans les 30 prochaines minutes ; sinon 409 avant tout appel SOAP, avec errorCode CHARGER_OCCUPIED, CHARGER_OUT_OF_SERVICE ou CHARGER_RESERVED.
+         * @description La passerelle SOAP accepte : 201, session ACTIVE. Passerelle injoignable (connexion refusee, timeout, 5xx, apres les nouveaux essais) ou circuit ouvert : 201, session PENDING_START (borne gardee pour cette session), a relancer avec POST /sessions/{id}/start-attempts ou a annuler avec PATCH {"status":"STOPPED"}. SOAP Fault de la borne (reponse metier, jamais reessayee) : 404 borne inconnue, 409 borne occupee, 403 badge refuse ; aucune session n'est creee. Conducteur bloque ou badge desactive dans session-service : 403 (errorCode DRIVER_BLOCKED ou BADGE_DISABLED) avant tout appel SOAP. Sans reservationId (charge immediate), la borne doit etre AVAILABLE et ne pas etre reservee par un autre conducteur dans les 30 prochaines minutes ; sinon 409 avant tout appel SOAP, avec errorCode CHARGER_OCCUPIED, CHARGER_OUT_OF_SERVICE ou CHARGER_RESERVED.
          */
         post: {
             parameters: {
@@ -981,8 +1113,11 @@ export interface components {
              * @example amine.gharbi@voltpark.tn
              */
             email: string;
-            /** @example TAG-001 */
-            badgeId: string;
+            /**
+             * @description Ignore a la creation (le badge TAG-### est attribue par le serveur) ; a la modification, absent ou vide = badge inchange
+             * @example TAG-001
+             */
+            badgeId?: string;
             /** @example +216 20 123 456 */
             phoneNumber?: string;
         };
@@ -1000,8 +1135,18 @@ export interface components {
             badgeId?: string;
             /** @example +216 20 123 456 */
             phoneNumber?: string;
+            /** @description Conducteur bloque par l'administration */
+            blocked?: boolean;
+            /** @description Badge actif dans session-service */
+            badgeActive?: boolean;
             /** Format: date-time */
             createdAt?: string;
+        };
+        DriverBlockRequest: {
+            blocked: boolean;
+        };
+        DriverBadgeRequest: {
+            active: boolean;
         };
         StationRequest: {
             /** @example VoltPark Tunis Centre */
@@ -1266,7 +1411,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["ProblemDetail"];
             };
         };
-        /** @description Badge refuse par la borne (SOAP Fault BADGE_REFUSED, RFC 7807) */
+        /** @description Conducteur refuse par session-service (DRIVER_BLOCKED, BADGE_DISABLED) ou badge refuse par la borne (SOAP Fault BADGE_REFUSED), RFC 7807 */
         ProblemDetail403: {
             headers: {
                 [name: string]: unknown;

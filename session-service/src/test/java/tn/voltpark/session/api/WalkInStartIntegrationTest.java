@@ -111,7 +111,8 @@ class WalkInStartIntegrationTest {
 
         walkIn(driverId, "CP-175670-1")
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.title").value("Accès conducteur refusé"));
+                .andExpect(jsonPath("$.title").value("Accès conducteur refusé"))
+                .andExpect(jsonPath("$.errorCode").value("DRIVER_BLOCKED"));
         verify(chargerSoapClient, never()).remoteStartTransaction(anyString(), anyInt(), anyString(), any(), anyString());
     }
 
@@ -126,7 +127,8 @@ class WalkInStartIntegrationTest {
 
         walkIn(driverId, "CP-175670-1")
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.title").value("Accès conducteur refusé"));
+                .andExpect(jsonPath("$.title").value("Accès conducteur refusé"))
+                .andExpect(jsonPath("$.errorCode").value("BADGE_DISABLED"));
         verify(chargerSoapClient, never()).remoteStartTransaction(anyString(), anyInt(), anyString(), any(), anyString());
     }
 

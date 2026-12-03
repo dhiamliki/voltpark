@@ -80,10 +80,11 @@ public class DriverService {
 
     public static void requireChargingAccess(Driver driver) {
         if (driver.isBlocked()) {
-            throw new DriverAccessDeniedException("Ce conducteur est bloqué");
+            throw new DriverAccessDeniedException(DriverAccessDeniedException.DRIVER_BLOCKED, "Ce conducteur est bloqué");
         }
         if (!driver.isBadgeActive()) {
-            throw new DriverAccessDeniedException("Le badge RFID de ce conducteur est désactivé");
+            throw new DriverAccessDeniedException(DriverAccessDeniedException.BADGE_DISABLED,
+                    "Le badge RFID de ce conducteur est désactivé");
         }
     }
 
