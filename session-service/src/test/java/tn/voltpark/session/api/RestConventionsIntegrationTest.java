@@ -242,17 +242,22 @@ class RestConventionsIntegrationTest {
     // ------------------------------------------------------------------ 409
 
     @Test
-    void duplicateEmailOrBadgeReturns409() throws Exception {
+    void duplicateEmailConflictsButProvidedBadgeIsIgnored() throws Exception {
         mvc.perform(post("/api/v1/drivers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(uniqueDriver("leila.hamdi@voltpark.tn", "TAG-NEW-1")))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentType(PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(409));
-        mvc.perform(post("/api/v1/drivers")
+        MvcResult created = mvc.perform(post("/api/v1/drivers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(uniqueDriver("new-badge@voltpark.tn", "TAG-001")))
-                .andExpect(status().isConflict());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.badgeId", matchesPattern("TAG-\\d{3,}")))
+                .andReturn();
+
+        assertThat(json.readTree(created.getResponse().getContentAsString()).get("badgeId").asText())
+                .isNotEqualTo("TAG-001");
     }
 
     // ------------------------------------------------------------------ 204

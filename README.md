@@ -23,7 +23,7 @@ cp .env.example .env
 docker compose up -d --build --wait
 ```
 
-Le premier build prend quelques minutes. `--wait` rend la main quand les 9 conteneurs sont en bonne santé. Ouvrir ensuite **http://localhost:3000** et choisir un compte de démonstration.
+Le premier build prend quelques minutes. `--wait` rend la main quand les 11 conteneurs (8 services et 3 bases) sont en bonne santé. Ouvrir ensuite **http://localhost:3000** et choisir un compte de démonstration. La console d'administration est disponible sur **http://localhost:3001**.
 
 Pour tout arrêter : `docker compose down` (garde les données) ou `docker compose down -v` (efface les bases ; les données de démonstration sont recréées au démarrage suivant).
 
@@ -39,6 +39,8 @@ Pour tout arrêter : `docker compose down` (garde les données) ou `docker compo
 | gRPC (energy-service, réflexion activée) | `localhost:9090` |
 | Routes de la gateway | http://localhost:8080/actuator/gateway/routes |
 | Santé des services | http://localhost:8080/actuator/health, `:8081`, `:8082`, `:8083` (même chemin) |
+| Console d'administration | http://localhost:3001 |
+| API d'administration | http://localhost:8090/api/admin/overview |
 
 Les ports se changent dans `.env` (`*_HOST_PORT`) : voir « Dépannage ».
 
@@ -74,6 +76,9 @@ Il n'y a pas de mot de passe : on choisit un compte sur l'écran d'accueil (il e
    |  (interne :8084)  |                                                                  +----------------+
    +-------------------+
 
+   admin-frontend :3001  -- REST /api/admin/** --> admin-service :8090
+                                                   -- REST /api/v1/** --> session-service :8081
+
    session-db, charger-db, energy-db : une base PostgreSQL par service (volumes Docker)
 ```
 
@@ -82,6 +87,8 @@ Il n'y a pas de mot de passe : on choisit un compte sur l'écran d'accueil (il e
 | `frontend` | application du conducteur (React, TypeScript, Vite, servie par nginx) | client HTTP | 3000 | aucune |
 | `api-gateway` | point d'entrée unique, CORS, retry, circuit breaker, `X-Request-Id` | Spring Cloud Gateway | 8080 | aucune |
 | `session-service` | conducteurs, stations, bornes, réservations, sessions, factures | REST `/api/v1` | 8081 | `session-db` |
+| `admin-frontend` | console d'administration (React, TypeScript, Vite, servie par nginx) | client HTTP `/api/admin` | 3001 | aucune |
+| `admin-service` | agrégation du tableau de bord et proxy des opérations d'administration | REST `/api/admin` | 8090 | aucune (délègue à `session-service`) |
 | `charger-gateway-service` | passerelle vers les bornes SOAP (contract-first) | SOAP | 8082 | `charger-db` |
 | `energy-service` | mesures d'énergie, heures pleines / creuses, suivi en direct | gRPC (+ actuator HTTP) | 9090 (8083) | `energy-db` |
 | `charger-simulator` | bornes simulées : une mesure par seconde pendant une charge | client gRPC | non publié (8084 interne) | aucune |
@@ -89,10 +96,11 @@ Il n'y a pas de mot de passe : on choisit un compte sur l'écran d'accueil (il e
 Appels entre services (tous par le DNS Docker Compose, réseau `voltpark-net`) :
 
 1. frontend → api-gateway → session-service : **REST** (HTTP/JSON) ;
-2. session-service → charger-gateway-service : **SOAP** (`RemoteStartTransaction`, `RemoteStopTransaction`, `GetChargerStatus`) ;
-3. session-service → energy-service : **gRPC** unaire `GetSessionEnergy` (bilan à l'arrêt) et server streaming `WatchSession` (relayé au navigateur en Server-Sent Events sur `GET /api/v1/sessions/{id}/live`) ;
-4. charger-gateway-service → charger-simulator : REST interne, avec la puissance maximale de la borne (`maxPowerKw`) ;
-5. charger-simulator → energy-service : **gRPC** client streaming `StreamMeterValues`.
+2. admin-frontend → admin-service → session-service : **REST** pour le tableau de bord, les conducteurs et leurs tags ;
+3. session-service → charger-gateway-service : **SOAP** (`RemoteStartTransaction`, `RemoteStopTransaction`, `GetChargerStatus`) ;
+4. session-service → energy-service : **gRPC** unaire `GetSessionEnergy` (bilan à l'arrêt) et server streaming `WatchSession` (relayé au navigateur en Server-Sent Events sur `GET /api/v1/sessions/{id}/live`) ;
+5. charger-gateway-service → charger-simulator : REST interne, avec la puissance maximale de la borne (`maxPowerKw`) ;
+6. charger-simulator → energy-service : **gRPC** client streaming `StreamMeterValues`.
 
 Une session porte le même identifiant (UUID créé par session-service) dans les trois services : voir [contracts/README.md](contracts/README.md).
 
@@ -111,7 +119,9 @@ Tous les contrats sont dans [`contracts/`](contracts/) ; les copies utilisées p
 | Action | Requête | Réponse |
 |---|---|---|
 | Lister / lire | `GET /api/v1/drivers`, `/stations`, `/stations/{id}/chargers`, `/chargers`, `/reservations?driverId=`, `/sessions?driverId=`, `/invoices?driverId=` | 200 |
-| Créer (conducteur, station, borne, réservation) | `POST /api/v1/drivers`, `/stations`, `/chargers`, `/reservations` | 201 + en-tête `Location` |
+| Créer (conducteur, station, borne, réservation) | `POST /api/v1/drivers`, `/stations`, `/chargers`, `/reservations` | 201 + en-tête `Location` ; un conducteur reçoit automatiquement un tag unique `TAG-000`, `TAG-001`, … |
+| Bloquer / débloquer un conducteur | `PATCH /api/v1/drivers/{id}/block` avec `{"blocked":true}` ou `{"blocked":false}` | 200 avec l'état du conducteur |
+| Activer / désactiver son tag RFID | `PATCH /api/v1/drivers/{id}/badge` avec `{"active":true}` ou `{"active":false}` | 200 avec l'état du tag |
 | Annuler une réservation | `DELETE /api/v1/reservations/{id}` | 204 |
 | Démarrer une session (charge immédiate, ou avec `reservationId`) | `POST /api/v1/sessions` | 201 `ACTIVE`, ou 201 `PENDING_START` si la passerelle SOAP est injoignable ; 409 si la borne est occupée, hors service ou réservée (`errorCode` `CHARGER_OCCUPIED`, `CHARGER_OUT_OF_SERVICE`, `CHARGER_RESERVED`) ; 403 badge refusé |
 | Nouvel essai d'une session `PENDING_START` | `POST /api/v1/sessions/{id}/start-attempts` | 200 `ACTIVE`, 502 si la passerelle est toujours injoignable |
@@ -119,7 +129,22 @@ Tous les contrats sont dans [`contracts/`](contracts/) ; les copies utilisées p
 | Suivi en direct | `GET /api/v1/sessions/{id}/live` | flux `text/event-stream` (`progress`, `end`) |
 | Facture d'une session, recalcul d'une facture `PENDING_ENERGY` | `GET /api/v1/sessions/{id}/invoice`, `POST /api/v1/invoices/{id}/recalculation` | 200 ; 503 si energy-service est indisponible |
 
-Toutes les erreurs sont au format ProblemDetail (RFC 7807, `application/problem+json`), avec un message en français : 400 (validation, avec `invalidParams` par champ), 403 (badge refusé), 404, 405, 409 (conflit : email ou badge déjà utilisé, créneau déjà réservé, borne occupée, session déjà arrêtée), 502 / 503 (service en aval indisponible), avec `errorCode` pour un refus de la borne.
+Les tags sont générés côté serveur et actifs dès la création. La référence est séquentielle, complétée par des zéros jusqu'à trois chiffres et vérifiée contre les badges déjà présents (y compris les données historiques). Bloquer un compte ou désactiver son tag empêche ses nouvelles réservations et sessions ; une session déjà en cours n'est pas arrêtée.
+
+Toutes les erreurs sont au format ProblemDetail (RFC 7807, `application/problem+json`), avec un message en français : 400 (validation, avec `invalidParams` par champ), 403 (accès conducteur ou badge refusé), 404, 405, 409 (conflit : e-mail déjà utilisé, créneau déjà réservé, borne occupée, session déjà arrêtée), 502 / 503 (service en aval indisponible), avec `errorCode` pour un refus de la borne.
+
+### Console d'administration
+
+L'interface React est servie sur **http://localhost:3001** ; elle utilise `admin-service` (port 8090), qui délègue les opérations à `session-service`. La console comprend les pages routées **Dashboard**, **Conducteurs**, **Stations** et **Facturation**. La page Conducteurs permet de rechercher/filtrer les comptes, de créer un conducteur (sans saisir de tag), de bloquer/débloquer un compte et d'activer/désactiver son tag RFID.
+
+| Action d'administration | Requête |
+|---|---|
+| Vue d'ensemble (conducteurs, stations, sessions, factures et indicateurs) | `GET /api/admin/overview` |
+| Créer un conducteur ; le tag est attribué par session-service | `POST /api/admin/drivers` |
+| Bloquer / débloquer un conducteur | `PATCH /api/admin/drivers/{id}/block` avec `{"blocked":true}` ou `{"blocked":false}` |
+| Activer / désactiver son tag | `PATCH /api/admin/drivers/{id}/badge` avec `{"active":true}` ou `{"active":false}` |
+
+> **Sécurité :** l'application de démonstration n'a pas d'authentification. Ne publiez pas la console ni son API sur un réseau accessible avant d'avoir ajouté un mécanisme d'authentification et d'autorisation.
 
 ### gRPC (energy-service)
 
@@ -182,6 +207,7 @@ Toutes les couleurs et tailles sont des variables CSS (`frontend/src/styles/them
 | Suite | Commande (dans le dossier du service) | Contenu |
 |---|---|---|
 | session-service | `mvn test` | tarification, réservations, client SOAP (résilience), client gRPC, intégration REST (MockMvc), contrat OpenAPI |
+| admin-frontend | `npm ci && npm run build` | vérification TypeScript et build de production Vite |
 | charger-gateway-service | `mvn test` | intégration SOAP (MockWebServiceClient), transactions, données des bornes |
 | energy-service | `mvn test` | heures pleines / creuses, validation des mesures, intégration gRPC (serveur en mémoire) |
 | api-gateway | `mvn test` | routes, `X-Request-Id`, en-têtes `X-Forwarded-*`, CORS, retry des GET seulement, fallback 503, flux SSE sans délai global |
@@ -195,6 +221,7 @@ docker run --rm -v "$PWD/session-service:/app" -w /app maven:3.9-eclipse-temurin
 ```
 
 Développement local : Java 17, Maven 3.9, Node 22. Le frontend se lance avec `cd frontend && npm ci && npm run dev` (http://localhost:5173, API sur `VITE_API_BASE_URL`, par défaut http://localhost:8080/api/v1).
+La console d'administration se lance avec `cd admin-frontend && npm ci && npm run dev` ; son build de production se vérifie avec `npm run build`.
 
 **Intégration continue** (`.github/workflows/ci.yml`, à chaque push et pull request vers `main`) : `mvn -B verify` pour chaque service Java, `npm test` et `npm run build` pour le frontend, puis vérification des contrats, démarrage de toute la stack et parcours `scripts/demo/full-flow.sh` de bout en bout.
 
@@ -215,7 +242,7 @@ La stack doit être démarrée. Chaque script existe en `.sh` et en `.ps1`.
 
 ## Configuration
 
-Toute la configuration passe par des variables d'environnement, lues dans `.env` (modèle commenté : [`.env.example`](.env.example)) : ports publiés, bases, adresses entre services, délais, tarification, simulateur. Les services écrivent leurs logs sur la sortie standard (`docker compose logs -f <service>`), gardent leurs données dans leur base PostgreSQL (seuls les flux en direct et les sessions simulées en cours vivent en mémoire), se trouvent par le DNS de Docker Compose et exposent `/actuator/health`.
+Toute la configuration passe par des variables d'environnement, lues dans `.env` (modèle commenté : [`.env.example`](.env.example)) : ports publiés (`ADMIN_FRONTEND_HOST_PORT`, `ADMIN_SERVICE_HOST_PORT` inclus), bases, adresses entre services, délais, tarification, simulateur. Les services écrivent leurs logs sur la sortie standard (`docker compose logs -f <service>`), gardent leurs données dans leur base PostgreSQL (seuls les flux en direct et les sessions simulées en cours vivent en mémoire), se trouvent par le DNS de Docker Compose et exposent `/actuator/health`.
 
 ## Dépannage
 
@@ -224,6 +251,7 @@ Toute la configuration passe par des variables d'environnement, lues dans `.env`
 - **Repartir de zéro** (données de démonstration, ou base créée par une ancienne version) : `docker compose down -v` puis `docker compose up -d --build --wait`. Hibernate (`ddl-auto: update`) n'élargit pas les contraintes des colonnes de statut d'une base existante.
 - **La carte est grise ou remplacée par une liste** : pas d'accès aux tuiles Esri (Internet) ; le reste de l'application fonctionne.
 - **Logs d'un service** : `docker compose logs -f session-service` (chaque requête de la gateway porte un `X-Request-Id`, affiché aussi dans les messages d'erreur de l'application : « Réf. … »).
+- **Docker Desktop renvoie une erreur 500 sur `/_ping` ou Compose ne joint pas le daemon (Linux)** : redémarrer le service utilisateur avec `systemctl --user restart docker-desktop`, attendre que Docker soit prêt, puis vérifier `docker --context desktop-linux info`. Relancer ensuite Compose, par exemple `docker --context desktop-linux compose -p voltpark up -d --build --wait`. Un redémarrage du service ne supprime pas les volumes de données.
 
 ## Données, licences et attributions
 
