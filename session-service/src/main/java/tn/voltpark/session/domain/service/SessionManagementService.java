@@ -83,11 +83,11 @@ public class SessionManagementService {
      */
     @Transactional
     public SessionResponse startSession(StartSessionRequest request) {
-        Driver driver = driverRepository.findById(request.driverId())
+        Driver driver = driverRepository.findByIdAndDeletedFalse(request.driverId())
                 .orElseThrow(() -> new ResourceNotFoundException("Conducteur", request.driverId()));
         DriverService.requireChargingAccess(driver);
 
-        Charger charger = chargerRepository.findById(request.chargerId())
+        Charger charger = chargerRepository.findByIdAndDeletedFalse(request.chargerId())
                 .orElseThrow(() -> new ResourceNotFoundException("Borne", request.chargerId()));
 
         if (request.reservationId() == null) {

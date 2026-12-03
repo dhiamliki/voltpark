@@ -48,9 +48,9 @@ class ReservationServiceTest {
         Instant tStart = Instant.now().plus(2, ChronoUnit.HOURS);
         Instant tEnd = tStart.plus(1, ChronoUnit.HOURS);
 
-        when(driverRepository.findById(10L))
+        when(driverRepository.findByIdAndDeletedFalse(10L))
                 .thenReturn(Optional.of(new Driver("Test", "test@voltpark.tn", "TAG-TEST", null)));
-        when(chargerRepository.existsById("CP-460375-1")).thenReturn(true);
+        when(chargerRepository.existsByIdAndDeletedFalse("CP-460375-1")).thenReturn(true);
         when(reservationRepository.findOverlappingReservations("CP-460375-1", tStart, tEnd)).thenReturn(List.of());
 
         Reservation entity = new Reservation(10L, "CP-460375-1", tStart, tEnd);
@@ -66,9 +66,9 @@ class ReservationServiceTest {
         Instant tStart = Instant.now().plus(2, ChronoUnit.HOURS);
         Instant tEnd = tStart.plus(1, ChronoUnit.HOURS);
 
-        when(driverRepository.findById(10L))
+        when(driverRepository.findByIdAndDeletedFalse(10L))
                 .thenReturn(Optional.of(new Driver("Test", "test@voltpark.tn", "TAG-TEST", null)));
-        when(chargerRepository.existsById("CP-460375-1")).thenReturn(true);
+        when(chargerRepository.existsByIdAndDeletedFalse("CP-460375-1")).thenReturn(true);
         when(reservationRepository.findOverlappingReservations("CP-460375-1", tStart, tEnd))
                 .thenReturn(List.of(new Reservation(99L, "CP-460375-1", tStart, tEnd)));
 
@@ -82,7 +82,7 @@ class ReservationServiceTest {
         Instant tEnd = tStart.plus(1, ChronoUnit.HOURS);
         Driver driver = new Driver("Blocked", "blocked@voltpark.tn", "TAG-BLOCKED", null);
         driver.setBlocked(true);
-        when(driverRepository.findById(10L)).thenReturn(Optional.of(driver));
+        when(driverRepository.findByIdAndDeletedFalse(10L)).thenReturn(Optional.of(driver));
 
         assertThrows(DriverAccessDeniedException.class, () ->
                 service.createReservation(new ReservationRequest(10L, "CP-460375-1", tStart, tEnd)));
@@ -95,7 +95,7 @@ class ReservationServiceTest {
         Instant tEnd = tStart.plus(1, ChronoUnit.HOURS);
         Driver driver = new Driver("Disabled", "disabled@voltpark.tn", "TAG-DISABLED", null);
         driver.setBadgeActive(false);
-        when(driverRepository.findById(10L)).thenReturn(Optional.of(driver));
+        when(driverRepository.findByIdAndDeletedFalse(10L)).thenReturn(Optional.of(driver));
 
         assertThrows(DriverAccessDeniedException.class, () ->
                 service.createReservation(new ReservationRequest(10L, "CP-460375-1", tStart, tEnd)));

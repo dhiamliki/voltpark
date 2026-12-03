@@ -20,6 +20,13 @@ export type Station = {
   id: number
   name: string
   address: string
+  city: string | null
+  latitude: number | null
+  longitude: number | null
+  pricePerKwh: number
+  peakPricePerKwh: number
+  offPeakPricePerKwh: number
+  idleFeePerMinute: number
   chargers: Charger[]
 }
 

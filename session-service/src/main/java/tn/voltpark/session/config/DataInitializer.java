@@ -189,6 +189,7 @@ public class DataInitializer implements CommandLineRunner {
             station.setCode(stationCode(data.ocmId()));
             station.setOperator(data.operator());
             station.setCorridor(data.corridor());
+            station.setCity(data.town());
             station = stationRepository.save(station);
 
             int index = 0;

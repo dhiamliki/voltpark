@@ -31,6 +31,10 @@ public class Driver {
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    /** Supprime par l'API : invisible, mais garde pour l'historique (sessions, factures). */
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean deleted;
+
     public Driver() {
     }
 
@@ -68,6 +72,14 @@ public class Driver {
 
     public void setBadgeId(String badgeId) {
         this.badgeId = badgeId;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
     }
 
     public boolean isBlocked() {

@@ -20,5 +20,8 @@ public record ChargerRequest(
 
         @Positive(message = "La puissance maximale doit être strictement positive")
         @DecimalMax(value = "1000.0", message = "La puissance maximale ne peut pas depasser 1000 kW")
-        Double maxPowerKw
+        Double maxPowerKw,
+
+        @Size(min = 1, max = 20, message = "Le connecteur fait entre 1 et 20 caracteres")
+        String connectorType
 ) {}

@@ -25,7 +25,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(message || `Request failed (${response.status})`)
   }
 
-  return (await response.json()) as T
+  // 204 : pas de corps
+  return (response.status === 204 ? undefined : await response.json()) as T
 }
 
 export const getOverview = () => request<Overview>('/api/admin/overview')
@@ -47,3 +48,12 @@ export const setBadgeActive = (id: number, active: boolean) =>
     method: 'PATCH',
     body: JSON.stringify({ active }),
   })
+
+/** Ressources modifiables depuis la console. */
+export type Resource = 'drivers' | 'stations' | 'chargers'
+
+export const updateResource = (resource: Resource, id: number | string, body: Record<string, unknown>) =>
+  request<unknown>(`/api/admin/${resource}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) })
+
+export const deleteResource = (resource: Resource, id: number | string) =>
+  request<void>(`/api/admin/${resource}/${encodeURIComponent(id)}`, { method: 'DELETE' })

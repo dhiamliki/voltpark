@@ -10,6 +10,7 @@ public record StationResponse(
         String operator,
         String corridor,
         String address,
+        String city,
         Double latitude,
         Double longitude,
         BigDecimal pricePerKwh,

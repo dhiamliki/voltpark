@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { BadgeCheck, Ban, Check, CirclePlus, CreditCard, Search, ShieldCheck, UserRoundPlus } from 'lucide-react'
 import { createDriver, setBadgeActive, setDriverBlocked } from '../api/admin'
+import { ResourceActions, ResourceDialog, type DialogState } from '../components/ResourceDialogs'
 import { PageHeader } from '../components/PageHeader'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { useAdminOverview } from '../hooks/useAdminOverview'
@@ -18,6 +19,7 @@ export function DriversPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState(initialForm)
   const [saving, setSaving] = useState(false)
+  const [dialog, setDialog] = useState<DialogState | null>(null)
   const [busyDriver, setBusyDriver] = useState<number | null>(null)
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
 
@@ -126,6 +128,20 @@ export function DriversPage() {
                           <button className={`button button-small ${driver.badgeActive ? 'button-secondary' : 'button-success-soft'}`} disabled={busyDriver === driver.id} onClick={() => void updateDriver(driver, 'badge')}>
                             {driver.badgeActive ? <Ban size={14} /> : <BadgeCheck size={14} />}{driver.badgeActive ? 'Désactiver tag' : 'Activer tag'}
                           </button>
+                          <ResourceActions
+                            label={driver.name}
+                            onEdit={() => setDialog({
+                              kind: 'edit', resource: 'drivers', id: driver.id, title: driver.name,
+                              // le conducteur se modifie en entier : nom et e-mail sont toujours envoyes
+                              fixed: { name: driver.name, email: driver.email, phoneNumber: driver.phoneNumber },
+                              fields: [
+                                { name: 'name', label: 'Nom complet', value: driver.name, required: true },
+                                { name: 'email', label: 'Adresse e-mail', value: driver.email, type: 'email', required: true },
+                                { name: 'phoneNumber', label: 'Téléphone', value: driver.phoneNumber, type: 'tel' },
+                              ],
+                            })}
+                            onDelete={() => setDialog({ kind: 'delete', resource: 'drivers', id: driver.id, title: driver.name })}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -138,6 +154,13 @@ export function DriversPage() {
         </>
       )}
 
+      {dialog && (
+        <ResourceDialog
+          state={dialog}
+          onClose={() => setDialog(null)}
+          onDone={(text) => { setDialog(null); setFeedback({ kind: 'success', text }); void reload() }}
+        />
+      )}
       {dialogOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setDialogOpen(false) }}>
           <form className="modal-card" onSubmit={(event) => void submitDriver(event)} aria-labelledby="create-driver-title">

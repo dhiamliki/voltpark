@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -224,7 +225,7 @@ class RestConventionsIntegrationTest {
 
     @Test
     void unsupportedMethodReturns405() throws Exception {
-        mvc.perform(delete("/api/v1/drivers/1"))
+        mvc.perform(put("/api/v1/drivers/1"))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(content().contentType(PROBLEM_JSON))
                 .andExpect(header().exists("Allow"));

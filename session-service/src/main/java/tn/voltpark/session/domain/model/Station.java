@@ -48,6 +48,14 @@ public class Station {
     @OneToMany(mappedBy = "station", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Charger> chargers = new ArrayList<>();
 
+    /** Ville, null si elle n'est pas connue. */
+    @Column(length = 100)
+    private String city;
+
+    /** Supprime par l'API : invisible, mais garde pour l'historique (sessions, factures). */
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean deleted;
+
     public Station() {
     }
 
@@ -106,6 +114,22 @@ public class Station {
 
     public void setAddress(String address) {
         this.address = address;
+    }
+
+    public String getCity() {
+        return city;
+    }
+
+    public void setCity(String city) {
+        this.city = city;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
     }
 
     public Double getLatitude() {

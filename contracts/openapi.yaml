@@ -139,6 +139,30 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+    delete:
+      tags: [Drivers]
+      summary: Supprime un conducteur
+      description: >
+        La ligne est gardee pour l'historique (sessions, factures) mais n'est plus visible.
+        Le conducteur est anonymise et son email redevient libre.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: Supprime, pas de corps
+        '404':
+          $ref: '#/components/responses/ProblemDetail404'
+        '409':
+          description: Charge en cours (ACTIVE, PENDING_START) ou reservation a venir
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
 
   /drivers/{id}/block:
     patch:
@@ -259,6 +283,58 @@ paths:
                 $ref: '#/components/schemas/StationResponse'
         '404':
           $ref: '#/components/responses/ProblemDetail404'
+    patch:
+      tags: [Stations]
+      summary: Modifie une station
+      description: >
+        Modification partielle : un champ absent n'est pas modifie.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StationUpdateRequest'
+      responses:
+        '200':
+          description: Modification enregistree
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StationResponse'
+        '400':
+          $ref: '#/components/responses/ProblemDetail400'
+        '404':
+          $ref: '#/components/responses/ProblemDetail404'
+    delete:
+      tags: [Stations]
+      summary: Supprime une station
+      description: >
+        La ligne est gardee pour l'historique (sessions, factures) mais n'est plus visible.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: Supprime, pas de corps
+        '404':
+          $ref: '#/components/responses/ProblemDetail404'
+        '409':
+          description: La station a encore des bornes
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
 
   /stations/{id}/chargers:
     get:
@@ -280,6 +356,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ChargerResponse'
+        '404':
+          $ref: '#/components/responses/ProblemDetail404'
 
   /chargers:
     get:
@@ -343,6 +421,63 @@ paths:
                 $ref: '#/components/schemas/ChargerResponse'
         '404':
           $ref: '#/components/responses/ProblemDetail404'
+    patch:
+      tags: [Chargers]
+      summary: Modifie une borne
+      description: >
+        Modification partielle : un champ absent n'est pas modifie. OUT_OF_SERVICE est renvoye
+        comme UNAVAILABLE dans ChargerResponse.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChargerUpdateRequest'
+      responses:
+        '200':
+          description: Modification enregistree
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChargerResponse'
+        '400':
+          $ref: '#/components/responses/ProblemDetail400'
+        '404':
+          $ref: '#/components/responses/ProblemDetail404'
+        '409':
+          description: Changement de statut pendant une session
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    delete:
+      tags: [Chargers]
+      summary: Supprime une borne
+      description: >
+        La ligne est gardee pour l'historique (sessions, factures) mais n'est plus visible.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Supprime, pas de corps
+        '404':
+          $ref: '#/components/responses/ProblemDetail404'
+        '409':
+          description: Session en cours ou reservation a venir
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
 
   /chargers/{id}/live-status:
     get:
@@ -368,6 +503,8 @@ paths:
                     type: string
                   liveSoapStatus:
                     type: string
+        '404':
+          $ref: '#/components/responses/ProblemDetail404'
 
   /reservations:
     get:
@@ -873,6 +1010,58 @@ components:
           type: string
           maxLength: 255
           example: "Avenue Habib Bourguiba, Tunis"
+        city:
+          type: string
+          maxLength: 100
+          example: "Tunis"
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+          example: 36.8002
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+          example: 10.1865
+        pricePerKwh:
+          type: number
+          format: double
+          minimum: 0
+          example: 0.450
+        peakPricePerKwh:
+          type: number
+          format: double
+          minimum: 0
+          example: 0.550
+        offPeakPricePerKwh:
+          type: number
+          format: double
+          minimum: 0
+          example: 0.350
+        idleFeePerMinute:
+          type: number
+          format: double
+          minimum: 0
+          example: 0.100
+
+    StationUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 150
+          example: "VoltPark Tunis Centre"
+        address:
+          type: string
+          maxLength: 255
+          example: "Avenue Habib Bourguiba, Tunis"
+        city:
+          type: string
+          maxLength: 100
+          example: "Tunis"
         latitude:
           type: number
           format: double
@@ -931,6 +1120,9 @@ components:
           example: "A1"
         address:
           type: string
+        city:
+          type: string
+          nullable: true
         latitude:
           type: number
         longitude:
@@ -971,6 +1163,29 @@ components:
           minimum: 0
           maximum: 1000
           example: 50.0
+        connectorType:
+          type: string
+          minLength: 1
+          maxLength: 20
+          example: "CCS"
+
+    ChargerUpdateRequest:
+      type: object
+      properties:
+        maxPowerKw:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+          maximum: 1000
+          example: 50.0
+        connectorType:
+          type: string
+          minLength: 1
+          maxLength: 20
+          example: "CCS"
+        status:
+          type: string
+          enum: [AVAILABLE, OUT_OF_SERVICE]
 
     ChargerResponse:
       type: object

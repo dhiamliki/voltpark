@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -84,7 +85,7 @@ class AdminApiTest {
                 }
                 byte[] body = reply.body().getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", reply.contentType());
-                exchange.sendResponseHeaders(reply.status(), body.length);
+                exchange.sendResponseHeaders(reply.status(), reply.status() == 204 ? -1 : body.length);
                 exchange.getResponseBody().write(body);
                 exchange.close();
             });
@@ -149,6 +150,36 @@ class AdminApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.blocked").value(true));
         assertThat(RECEIVED.get("PATCH /api/v1/drivers/9/block")).isEqualTo("{\"blocked\":true}");
+    }
+
+    @Test
+    void revenueOfDeletedChargersIsNotLost() throws Exception {
+        reply("GET /api/v1/stations", 200, "application/json", "[{\"id\":1,\"name\":\"A\",\"city\":\"Sfax\",\"chargers\":[]}]");
+        reply("GET /api/v1/sessions", 200, "application/json", "[{\"id\":\"s-1\",\"chargerId\":\"CP-GONE\"}]");
+        reply("GET /api/v1/invoices", 200, "application/json", "[{\"sessionId\":\"s-1\",\"totalAmount\":4.5}]");
+
+        mvc.perform(get("/api/admin/overview"))
+                .andExpect(jsonPath("$.stationInvoices[0].city").value("Sfax"))
+                .andExpect(jsonPath("$.stationInvoices[1].totalAmount").value(4.5))
+                .andExpect(jsonPath("$.metrics.revenue").value(4.5));
+    }
+
+    @Test
+    void stationsAndChargersAreEditedAndDeletedThroughSessionService() throws Exception {
+        reply("PATCH /api/v1/stations/3", 200, "application/json", "{\"id\":3,\"name\":\"N\"}");
+        reply("PATCH /api/v1/chargers/CP-1", 200, "application/json", "{\"id\":\"CP-1\"}");
+        reply("DELETE /api/v1/drivers/2", 204, "application/json", "");
+        reply("DELETE /api/v1/stations/3", 409, "application/problem+json",
+                "{\"title\":\"Ressource utilisée\",\"status\":409,\"detail\":\"Cette station a encore des bornes\"}");
+
+        mvc.perform(patch("/api/admin/stations/3").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"N\"}"))
+                .andExpect(status().isOk());
+        assertThat(RECEIVED.get("PATCH /api/v1/stations/3")).isEqualTo("{\"name\":\"N\"}");
+        mvc.perform(patch("/api/admin/chargers/CP-1").contentType(MediaType.APPLICATION_JSON).content("{\"maxPowerKw\":50}"))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/admin/drivers/2")).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/admin/stations/3")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Cette station a encore des bornes"));
     }
 
     @Test
