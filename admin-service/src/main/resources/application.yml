@@ -1,4 +1,26 @@
+spring:
+  application:
+    name: admin-service
+
 server:
   port: ${SERVER_PORT:8090}
+
 management:
-  endpoints.web.exposure.include: health,info
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+voltpark:
+  session-service:
+    url: ${SESSION_SERVICE_URL:http://session-service:8081}
+    # delais de chaque appel REST vers session-service
+    connect-timeout-ms: ${ADMIN_CONNECT_TIMEOUT_MS:2000}
+    read-timeout-ms: ${ADMIN_READ_TIMEOUT_MS:5000}
+  cors:
+    # liste separee par des virgules (console d'administration et serveur de developpement)
+    allowed-origins: ${ADMIN_CORS_ALLOWED_ORIGINS:http://localhost:3001,http://localhost:5173}

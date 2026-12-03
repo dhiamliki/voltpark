@@ -1,6 +1,5 @@
 package tn.voltpark.admin.api;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.core.ParameterizedTypeReference;
@@ -11,14 +10,13 @@ import java.util.*;
 
 @RestController
 @RequestMapping("/api/admin")
-@CrossOrigin(origins = "${ADMIN_CORS_ORIGIN:http://localhost:3001}")
 public class AdminController {
     private final RestClient client;
     private static final ParameterizedTypeReference<List<Map<String, Object>>> LIST = new ParameterizedTypeReference<>() {};
     private static final ParameterizedTypeReference<Map<String, Object>> OBJECT = new ParameterizedTypeReference<>() {};
 
-    public AdminController(@Value("${SESSION_SERVICE_URL:http://session-service:8081}") String baseUrl) {
-        client = RestClient.builder().baseUrl(baseUrl).build();
+    public AdminController(RestClient sessionServiceRestClient) {
+        this.client = sessionServiceRestClient;
     }
 
     @GetMapping("/overview")
