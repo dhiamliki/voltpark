@@ -1,20 +1,11 @@
 import type { ReactNode } from 'react'
 
-type Props = {
-  title: string
-  description: string
-  action?: ReactNode
-}
-
-export function PageHeader({ title, description, action }: Props) {
+/** Barre de titre de la page, avec son action principale s'il y en a une. */
+export function PageHeader({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <div className="page-header">
-      <div>
-        <p className="eyebrow">ESPACE ADMINISTRATEUR</p>
-        <h1>{title}</h1>
-        <p className="muted">{description}</p>
-      </div>
-      {action && <div className="page-header-action">{action}</div>}
-    </div>
+    <header className="page-header">
+      <h1>{title}</h1>
+      {action}
+    </header>
   )
 }

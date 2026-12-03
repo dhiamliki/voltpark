@@ -7,6 +7,7 @@ import type { Station } from '../api/voltpark'
 import { shortName } from '../lib/format'
 import { A1_PATH } from '../lib/regions'
 import { stationCounts, stationState, type ChargerState } from '../lib/status'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { ICON_STROKE } from './ui'
 
 const TUNIS: [number, number] = [36.8065, 10.1815]
@@ -27,8 +28,13 @@ const TILES_ATTRIBUTION =
 const STATIONS_ATTRIBUTION =
   'Bornes : <a href="https://openchargemap.org">Open Charge Map</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)'
 
-/** Distance minimale (px) entre deux epingles ; plus proches, elles sont ecartees en cercle. */
-const MIN_PIN_DISTANCE = 40
+/**
+ * Taille des epingles et distance minimale (px) entre elles ; plus petites sur telephone,
+ * pour garder la forme du corridor.
+ */
+type PinScale = { minDistance: number; normal: readonly [number, number]; selected: readonly [number, number] }
+const COMPACT: PinScale = { minDistance: 25, normal: [24, 32], selected: [32, 42] }
+const REGULAR: PinScale = { minDistance: 34, normal: [32, 42], selected: [40, 52] }
 
 type Offsets = Map<number | undefined, [number, number]>
 
@@ -54,93 +60,67 @@ function pinMarkup(state: ChargerState) {
   )
 }
 
-/** Epingle : couleur et icone selon l'etat de la station ; l'epingle choisie est plus grande, couleur accent. */
-function pinIcon(station: Station, selected: boolean, offset: [number, number] = [0, 0]): L.DivIcon {
+/** Epingle : couleur et icone selon l'etat de la station ; l'epingle choisie est plus grande, sur fond --primary. */
+function pinIcon(station: Station, selected: boolean, scale: PinScale, offset: [number, number] = [0, 0]): L.DivIcon {
   const state = stationState(station)
   const [dx, dy] = offset
+  const [width, height] = selected ? scale.selected : scale.normal
   return L.divIcon({
     className: `pin pin--${state} ${selected ? 'pin--selected' : ''}`,
     html: pinMarkup(state),
-    iconSize: selected ? [40, 52] : [32, 42],
-    iconAnchor: selected ? [20 - dx, 51 - dy] : [16 - dx, 41 - dy],
-    popupAnchor: [dx, (selected ? -48 : -38) + dy],
+    iconSize: [width, height],
+    iconAnchor: [width / 2 - dx, height - 1 - dy],
+    popupAnchor: [dx, 4 - height + dy],
   })
 }
 
-/** Panneaux "A1" poses le long du trace de l'autoroute. */
-const A1_SHIELD = L.divIcon({ className: 'a1-shield', html: 'A1', iconSize: [26, 18], iconAnchor: [13, 9] })
-const A1_SHIELD_POINTS = [0.2, 0.5, 0.8].map((f) => A1_PATH[Math.round(f * (A1_PATH.length - 1))])
+/** Panneau "A1" pose sur le trace de l'autoroute. */
+const A1_SHIELD = L.divIcon({ className: 'a1-shield', html: 'A1', iconSize: [24, 16], iconAnchor: [12, 8] })
+const A1_SHIELD_POINT = A1_PATH[Math.round(0.36 * (A1_PATH.length - 1))]
 
 /**
- * Ecarte les epingles qui se chevauchent au niveau de zoom courant : chaque groupe d'epingles
- * trop proches est dispose en cercle autour de son centre. Ce n'est pas un regroupement :
- * chaque station garde son epingle. Recalcule a chaque zoom.
+ * Ecarte les epingles qui se chevauchent au niveau de zoom courant : deux epingles trop proches
+ * s'eloignent chacune de la moitie de ce qui manque, jusqu'a ce que toutes soient lisibles.
+ * L'ordre du corridor est conserve et chaque station garde son epingle. Recalcule a chaque zoom.
  */
-function Declutter({ stations, onChange }: { stations: Station[]; onChange: (offsets: Offsets) => void }) {
+function Declutter({ stations, minDistance, onChange }: { stations: Station[]; minDistance: number; onChange: (offsets: Offsets) => void }) {
   const map = useMap()
   useEffect(() => {
     const compute = () => {
-      const points = stations
+      const pins = stations
         .filter((s) => s.latitude != null && s.longitude != null)
-        .map((s) => ({ id: s.id, p: map.latLngToLayerPoint([s.latitude as number, s.longitude as number]) }))
-
-      // groupes initiaux : epingles reliees de proche en proche a moins de MIN_PIN_DISTANCE
-      let groups: Array<typeof points> = []
-      for (const point of points) {
-        const near = groups.filter((g) => g.some((other) => other.p.distanceTo(point.p) < MIN_PIN_DISTANCE))
-        groups = groups.filter((g) => !near.includes(g))
-        groups.push([point, ...near.flat()])
-      }
-
-      // chaque groupe est dispose en cercle ; si deux epingles se genent encore, on fusionne leurs groupes
-      const layout = () => {
-        const placed: Array<{ id: number | undefined; x: number; y: number; group: number }> = []
-        groups.forEach((group, index) => {
-          if (group.length === 1) {
-            placed.push({ id: group[0].id, x: group[0].p.x, y: group[0].p.y, group: index })
-            return
-          }
-          const cx = group.reduce((sum, g) => sum + g.p.x, 0) / group.length
-          const cy = group.reduce((sum, g) => sum + g.p.y, 0) / group.length
-          const radius = Math.max(MIN_PIN_DISTANCE / (2 * Math.sin(Math.PI / group.length)), MIN_PIN_DISTANCE / 2 + 6)
-          group.forEach((g, i) => {
-            const angle = (2 * Math.PI * i) / group.length - Math.PI / 2
-            placed.push({ id: g.id, x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle), group: index })
-          })
+        .map((s) => {
+          const { x, y } = map.latLngToLayerPoint([s.latitude as number, s.longitude as number])
+          return { id: s.id, origin: { x, y }, x, y }
         })
-        return placed
-      }
-      let placed = layout()
-      for (let round = 0; round < 6; round++) {
-        let merged = false
-        outer: for (const a of placed) {
-          for (const b of placed) {
-            if (a.group !== b.group && Math.hypot(a.x - b.x, a.y - b.y) < MIN_PIN_DISTANCE) {
-              const [keep, drop] = a.group < b.group ? [a.group, b.group] : [b.group, a.group]
-              groups[keep] = [...groups[keep], ...groups[drop]]
-              groups.splice(drop, 1)
-              merged = true
-              break outer
-            }
+      for (let round = 0; round < 200; round++) {
+        let moved = false
+        for (let i = 0; i < pins.length; i++) {
+          for (let j = i + 1; j < pins.length; j++) {
+            const a = pins[i]
+            const b = pins[j]
+            const distance = Math.hypot(b.x - a.x, b.y - a.y)
+            if (distance >= minDistance - 0.5) continue
+            // deux stations au meme endroit : direction arbitraire mais stable
+            const angle = distance > 0.5 ? Math.atan2(b.y - a.y, b.x - a.x) : i + j
+            const push = (minDistance - distance) / 2
+            a.x -= Math.cos(angle) * push
+            a.y -= Math.sin(angle) * push
+            b.x += Math.cos(angle) * push
+            b.y += Math.sin(angle) * push
+            moved = true
           }
         }
-        if (!merged) break
-        placed = layout()
+        if (!moved) break
       }
-
-      const offsets: Offsets = new Map()
-      for (const pin of placed) {
-        const origin = points.find((pt) => pt.id === pin.id)
-        if (origin) offsets.set(pin.id, [pin.x - origin.p.x, pin.y - origin.p.y])
-      }
-      onChange(offsets)
+      onChange(new Map(pins.map((pin) => [pin.id, [pin.x - pin.origin.x, pin.y - pin.origin.y]])))
     }
     compute()
     map.on('zoomend', compute)
     return () => {
       map.off('zoomend', compute)
     }
-  }, [map, stations, onChange])
+  }, [map, stations, minDistance, onChange])
   return null
 }
 
@@ -166,7 +146,7 @@ function FitStations({ stations, corridor, topInset }: { stations: Station[]; co
       fitting = true
       map.invalidateSize()
       if (coords.length > 1)
-        map.fitBounds(coords, { paddingTopLeft: [48, topInset], paddingBottomRight: [72, 48], maxZoom: 14, animate: false })
+        map.fitBounds(coords, { paddingTopLeft: [32, topInset], paddingBottomRight: [72, 24], maxZoom: 14, animate: false })
       else if (coords.length === 1) map.setView(coords[0], 14, { animate: false })
       fitting = false
     }
@@ -209,7 +189,7 @@ function MapControls({ onLocated }: { onLocated: (position: [number, number]) =>
       </div>
       <button
         type="button"
-        className="map-button map-button--single"
+        className="map-button"
         aria-label="Me localiser"
         disabled={busy}
         onClick={() => {
@@ -253,7 +233,6 @@ function Legend() {
         </ul>
       )}
       <button type="button" className="map-chip" aria-expanded={open} aria-controls="map-legend-panel" onClick={() => setOpen((o) => !o)}>
-        <span className="map-chip__dot" aria-hidden />
         Légende
       </button>
     </div>
@@ -277,16 +256,18 @@ export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, on
 }) {
   const [tiles, setTiles] = useState({ loaded: 0, failed: 0 })
   const [offsets, setOffsets] = useState<Offsets>(new Map())
+  const desktop = useMediaQuery('(min-width: 1024px)')
+  const scale = desktop ? REGULAR : COMPACT
   const markers = useRef(new Map<number, L.Marker>())
   const icons = useMemo(
     () =>
       new Map(
         stations.map((s) => [
           s.id,
-          { normal: pinIcon(s, false, offsets.get(s.id)), selected: pinIcon(s, true, offsets.get(s.id)) },
+          { normal: pinIcon(s, false, scale, offsets.get(s.id)), selected: pinIcon(s, true, scale, offsets.get(s.id)) },
         ]),
       ),
-    [stations, offsets],
+    [stations, offsets, scale],
   )
 
   useEffect(() => {
@@ -313,12 +294,10 @@ export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, on
           }}
         />
         {/* options en props (et non pathOptions) : la classe n'est appliquee qu'a la creation du trace */}
-        <Polyline positions={A1_PATH} className="map-a1" weight={3} dashArray="8 7" interactive={false} />
-        {A1_SHIELD_POINTS.map((point, i) => (
-          <Marker key={i} position={point} icon={A1_SHIELD} interactive={false} keyboard={false} />
-        ))}
+        <Polyline positions={A1_PATH} className="map-a1" weight={2} interactive={false} />
+        {desktop && <Marker position={A1_SHIELD_POINT} icon={A1_SHIELD} interactive={false} keyboard={false} />}
         <FitStations stations={stations} corridor={fitCorridor ? A1_PATH : undefined} topInset={topInset} />
-        <Declutter stations={stations} onChange={setOffsets} />
+        <Declutter stations={stations} minDistance={scale.minDistance} onChange={setOffsets} />
         {stations.map((station) => {
           const counts = stationCounts(station)
           const selected = station.id === selectedId

@@ -12,17 +12,11 @@ const ICONS: Record<StatusIcon, typeof Check> = {
   minus: Minus,
 }
 
-/** Icone seule d'un statut (listes mobiles). */
-export function StatusIconOnly({ style, size = 16 }: { style: StatusStyle; size?: number }) {
-  const Icon = ICONS[style.icon]
-  return <Icon size={size} strokeWidth={2.5} aria-hidden />
-}
-
-/** Pastille de statut : teinte pale, texte fonce de la meme couleur et une icone. */
-export function StatusPill({ style, label, small }: { style: StatusStyle; label?: string; small?: boolean }) {
+/** Statut : une icone et un mot dans la couleur du statut. */
+export function StatusPill({ style, label }: { style: StatusStyle; label?: string }) {
   const Icon = ICONS[style.icon]
   return (
-    <Pill tone={style.tone} small={small} icon={<Icon size={13} strokeWidth={2.25} aria-hidden />}>
+    <Pill tone={style.tone} icon={<Icon size={14} strokeWidth={2.25} aria-hidden />}>
       {label ?? style.label}
     </Pill>
   )

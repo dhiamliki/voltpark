@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, AlertTriangle, BadgeCheck, CalendarDays, Check, Clock3, LoaderCircle, PlugZap, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Check, Clock3, LoaderCircle, X } from 'lucide-react'
 import type { Charger, Station } from '../api/voltpark'
 import { connectorName, powerLabel } from '../lib/chargers'
 import { chargerLabel, formatMoney, shortName } from '../lib/format'
@@ -8,11 +8,10 @@ import { isOnA1 } from '../lib/regions'
 import { currentMode, currentTariffPeriod } from '../lib/tariff'
 import { useStartSession } from '../lib/useStartSession'
 import { useDriver } from '../state/DriverContext'
-import { StationThumb } from './Illustrations'
 import { startErrorTitle } from './sessionParts'
-import { ICON_STROKE, Pill, type PillTone } from './ui'
+import { ICON_STROKE, Qty, type PillTone } from './ui'
 
-/** Une ligne d'etat sous "Demarrer la charge" : icone ronde, titre colore, detail et action suivante. */
+/** Une ligne d'etat sous "Demarrer la charge" : icone, titre colore, detail et action suivante. */
 function StateRow({ tone, icon, title, children, action, live = 'polite' }: {
   tone: PillTone
   icon: ReactNode
@@ -70,7 +69,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
   let state: ReactNode = null
   if (starting) {
     state = (
-      <StateRow tone="accent" icon={<LoaderCircle size={20} strokeWidth={2} className="spin" />} title="Démarrage…">
+      <StateRow tone="accent" icon={<LoaderCircle size={18} strokeWidth={2} className="spin" />} title="Démarrage…">
         Initialisation de la session sur la borne.
       </StateRow>
     )
@@ -78,7 +77,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
     state = (
       <StateRow
         tone="warning"
-        icon={<Clock3 size={20} strokeWidth={2} />}
+        icon={<Clock3 size={18} strokeWidth={2} />}
         title="Démarrage en attente"
         action={
           <>
@@ -100,7 +99,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
       <StateRow
         tone="danger"
         live="assertive"
-        icon={<X size={20} strokeWidth={2.5} />}
+        icon={<X size={18} strokeWidth={2.5} />}
         title={failure.title}
         action={
           <Link to="/parametres" className="link-button" onClick={onClose}>
@@ -117,7 +116,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
       <StateRow
         tone="warning"
         live="assertive"
-        icon={<AlertTriangle size={20} strokeWidth={2} />}
+        icon={<AlertTriangle size={18} strokeWidth={2} />}
         title={failure.title}
         action={
           <button type="button" className="link-button" onClick={onChooseAnother}>
@@ -131,7 +130,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
     )
   } else if (failure) {
     state = (
-      <StateRow tone="danger" live="assertive" icon={<AlertCircle size={20} strokeWidth={2} />} title={failure.title}>
+      <StateRow tone="danger" live="assertive" icon={<AlertCircle size={18} strokeWidth={2} />} title={failure.title}>
         {failure.replaceMessage ? failure.hint : error?.message}
         {ref}
       </StateRow>
@@ -152,62 +151,70 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
           </button>
         </header>
 
-        <div className="sheet__station">
-          <span className="sheet__thumb">
-            <StationThumb />
-          </span>
-          <div id="charge-sheet-station">
-            <h3>{shortName(station.name)}</h3>
-            <p className="muted">{station.address}</p>
-            {isOnA1(station) && (
-              <Pill tone="accent" small>
-                Autoroute A1
-              </Pill>
-            )}
+        <div className="sheet__station" id="charge-sheet-station">
+          <h3>{shortName(station.name)}</h3>
+          <p className="muted">
+            {station.address}
+            {isOnA1(station) && ' · Autoroute A1'}
+          </p>
+        </div>
+
+        <dl className="facts sheet__facts">
+          <div>
+            <dt>Borne</dt>
+            <dd>
+              <strong>{chargerLabel(charger.id)}</strong>
+              <span className="sheet__charger-id">{charger.id}</span>
+            </dd>
           </div>
-        </div>
-
-        <div className="sheet__charger">
-          <p className="sheet__charger-line">
-            <PlugZap size={18} strokeWidth={ICON_STROKE} aria-hidden />
-            <strong>{chargerLabel(charger.id)}</strong>
-            <span aria-hidden>·</span>
-            <span>{powerLabel(charger.maxPowerKw)}</span>
-            <span aria-hidden>·</span>
-            <span>{connectorName(charger)}</span>
-            <span aria-hidden>·</span>
-            <span>{currentMode(charger)}</span>
-          </p>
-          <p className="sheet__charger-id muted">
-            {charger.id}
-            {charger.chargerType ? ` · Protocole ${charger.chargerType}` : ''}
-          </p>
-          <p className="sheet__prices">
-            <span>
-              <abbr title="Heures pleines">HP</abbr> <span>{formatMoney(station.peakPricePerKwh)}/kWh</span>
-            </span>
-            <span className="sheet__sep" aria-hidden />
-            <span>
-              <abbr title="Heures creuses">HC</abbr> <span>{formatMoney(station.offPeakPricePerKwh)}/kWh</span>
-            </span>
-            {station.idleFeePerMinute != null && (
-              <>
-                <span className="sheet__sep" aria-hidden />
-                <span>Occ. {formatMoney(station.idleFeePerMinute)}/min</span>
-              </>
-            )}
-          </p>
-        </div>
-
-        <p className={`sheet__badge ${refused ? 'sheet__badge--refused' : ''}`}>
-          <BadgeCheck size={18} strokeWidth={ICON_STROKE} aria-hidden />
-          <span className="sheet__badge-label">
-            Tarif actif ({tariff.code}) · {driver?.badgeId ? <>Badge <span>{driver.badgeId}</span></> : 'Aucun compte choisi'}
-          </span>
-          <span className="sheet__badge-check" aria-label={refused ? 'refusé' : driver ? 'prêt' : 'compte requis'}>
-            {refused || !driver ? <X size={14} strokeWidth={3} /> : <Check size={14} strokeWidth={3} />}
-          </span>
-        </p>
+          <div>
+            <dt>Puissance</dt>
+            <dd>
+              <Qty>{powerLabel(charger.maxPowerKw)}</Qty> <span className="muted">{currentMode(charger)}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Connecteur</dt>
+            <dd>{connectorName(charger)}</dd>
+          </div>
+          {charger.chargerType && (
+            <div>
+              <dt>Protocole</dt>
+              <dd>{charger.chargerType}</dd>
+            </div>
+          )}
+          <div className={tariff.isPeak ? 'is-current' : undefined}>
+            <dt>Heures pleines (HP){tariff.isPeak && <span className="sheet__current">Tarif actif</span>}</dt>
+            <dd>
+              <Qty>{`${formatMoney(station.peakPricePerKwh)}/kWh`}</Qty>
+            </dd>
+          </div>
+          <div className={tariff.isPeak ? undefined : 'is-current'}>
+            <dt>Heures creuses (HC){!tariff.isPeak && <span className="sheet__current">Tarif actif</span>}</dt>
+            <dd>
+              <Qty>{`${formatMoney(station.offPeakPricePerKwh)}/kWh`}</Qty>
+            </dd>
+          </div>
+          {station.idleFeePerMinute != null && (
+            <div>
+              <dt>Occupation</dt>
+              <dd>
+                <Qty>{`${formatMoney(station.idleFeePerMinute)}/min`}</Qty>
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Badge</dt>
+            <dd className={refused ? 'tone-danger' : driver ? 'tone-success' : undefined}>
+              <span className="sheet__badge">
+                <span>{driver?.badgeId ?? 'Aucun compte choisi'}</span>
+                <span role="img" aria-label={refused ? 'refusé' : driver ? 'prêt' : 'compte requis'}>
+                  {refused || !driver ? <X size={16} strokeWidth={2.5} /> : <Check size={16} strokeWidth={2.5} />}
+                </span>
+              </span>
+            </dd>
+          </div>
+        </dl>
 
         <button
           ref={startButton}
@@ -221,20 +228,16 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
 
         <Link
           to={`/reservations?station=${station.id}&charger=${encodeURIComponent(charger.id ?? '')}`}
-          className="btn btn--outline btn--block"
+          className="link-button sheet__later"
           onClick={onClose}
         >
-          <CalendarDays size={16} strokeWidth={ICON_STROKE} aria-hidden /> Réserver cette borne pour plus tard
+          Réserver cette borne pour plus tard
         </Link>
 
         {state ? (
           <div className="sheet__state">{state}</div>
         ) : (
-          <p className="sheet__note">
-            {driver
-              ? 'Démarrez la charge et suivez la puissance en direct.'
-              : 'Un compte est nécessaire : la charge est facturée à son conducteur.'}
-          </p>
+          !driver && <p className="sheet__note">Un compte est nécessaire : la charge est facturée à son conducteur.</p>
         )}
       </section>
     </div>

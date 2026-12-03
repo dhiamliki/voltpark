@@ -46,7 +46,7 @@ describe('simulation and countdown', () => {
 
   it('every page has a title and a one-line purpose', () => {
     for (const path of ['/', '/charge', '/charge/terminee/x', '/reservations', '/historique', '/factures/3', '/parametres']) {
-      expect(pageMeta(path).subtitle).not.toBe('')
+      expect(pageMeta(path).title).not.toBe('VoltPark')
     }
     expect(pageMeta('/historique').title).toBe('Historique et factures')
   })

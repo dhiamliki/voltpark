@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, CalendarClock, FileWarning, Hourglass, Play, RotateCw, Zap } from 'lucide-react'
+import { ArrowRight, Play, RotateCw } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { voltpark, type Reservation, type Station } from '../api/voltpark'
 import { chargerLabel, formatTime, shortName } from '../lib/format'
@@ -11,7 +11,7 @@ import { counted } from '../lib/plural'
 import { useStartSession } from '../lib/useStartSession'
 import { useCharge } from '../state/ChargeContext'
 import { StartErrorBanner } from './sessionParts'
-import { ErrorBanner, ICON_STROKE, type PillTone } from './ui'
+import { ErrorBanner, ICON_STROKE } from './ui'
 
 const SOON_MS = 60 * 60_000
 
@@ -24,19 +24,14 @@ function useNow(intervalMs = 15_000) {
   return now
 }
 
-function Step({ icon, tone = 'accent', title, detail, actions, children }: {
-  icon: ReactNode
-  tone?: PillTone
+function Step({ title, detail, actions, children }: {
   title: ReactNode
   detail?: ReactNode
   actions?: ReactNode
   children?: ReactNode
 }) {
   return (
-    <section className="card next-step" aria-label="Prochaine étape">
-      <span className={`next-step__icon tone-${tone}`} aria-hidden>
-        {icon}
-      </span>
+    <section className="next-step" aria-label="Prochaine étape">
       <div className="next-step__text">
         <p className="next-step__label">Prochaine étape</p>
         <p className="next-step__title">{title}</p>
@@ -49,7 +44,7 @@ function Step({ icon, tone = 'accent', title, detail, actions, children }: {
 }
 
 /**
- * Carte "Prochaine etape" posee sur la carte, toujours une seule chose a faire :
+ * "Prochaine etape", posee sur la carte, toujours une seule chose a faire :
  * charge en cours -> la suivre ; demarrage en attente -> reessayer ; reservation proche -> demarrer ;
  * facture en attente des mesures -> recalculer ; reservation plus tard -> compte a rebours ;
  * sinon -> trouver une borne : les bornes libres de la station choisie (memes chiffres que
@@ -66,7 +61,6 @@ export function NextStep({ selected }: { selected?: Station }) {
     const latest = live.latest
     return (
       <Step
-        icon={<Zap size={22} strokeWidth={2} fill="currentColor" />}
         title="Suivez votre charge en direct"
         detail={latest ? 'Arrêtez-la quand vous voulez depuis Ma charge' : `${chargerLabel(current.chargerId)} · connexion aux mesures…`}
         actions={
@@ -81,8 +75,6 @@ export function NextStep({ selected }: { selected?: Station }) {
   if (current?.status === 'PENDING_START') {
     return (
       <Step
-        tone="warning"
-        icon={<Hourglass size={20} strokeWidth={ICON_STROKE} />}
         title="Démarrage en attente"
         detail={`${chargerLabel(current.chargerId)} · ${shortName(stationOf(current.chargerId)?.name)} n’a pas répondu`}
         actions={
@@ -119,8 +111,6 @@ export function NextStep({ selected }: { selected?: Station }) {
     }
     return (
       <Step
-        tone="warning"
-        icon={<FileWarning size={20} strokeWidth={ICON_STROKE} />}
         title={`Facture n° ${pendingInvoice.id} en attente d’énergie`}
         detail="Le service de mesure était indisponible à l’arrêt"
         actions={
@@ -143,7 +133,6 @@ export function NextStep({ selected }: { selected?: Station }) {
   const counts = stationCounts(selected)
   return (
     <Step
-      icon={<Zap size={22} strokeWidth={2} fill="currentColor" />}
       title="Trouvez une borne disponible"
       detail={
         selected
@@ -169,8 +158,6 @@ function ReservationStep({ reservation, now, start, busyKey, error, stationOf }:
   const station = shortName(stationOf(reservation.chargerId)?.name)
   return (
     <Step
-      tone="info"
-      icon={<CalendarClock size={20} strokeWidth={ICON_STROKE} />}
       title={`Réservation à ${formatTime(reservation.startTime)} · ${station || chargerLabel(reservation.chargerId)}`}
       detail={`${chargerLabel(reservation.chargerId)} · ${startsIn > 0 ? formatCountdown(startsIn) : 'créneau en cours'}${startable ? '' : ' · démarrage possible 15 min avant'}`}
       actions={

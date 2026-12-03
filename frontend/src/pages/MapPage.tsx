@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, MapPinOff, SearchX, Zap } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { counted } from '../lib/plural'
 import type { Charger, Station } from '../api/voltpark'
 import { ChargeSheet } from '../components/ChargeSheet'
 import { NextStep } from '../components/NextStep'
 import { StationCard } from '../components/StationCard'
 import { StationMap } from '../components/StationMap'
-import { Banner, CardSkeleton, EmptyState, ICON_STROKE, Skeleton } from '../components/ui'
+import { Banner, BlockSkeleton, EmptyState, ICON_STROKE, Skeleton } from '../components/ui'
 import { cityOf, distanceKm, shortName } from '../lib/format'
 import { matchesFilter, STATION_FILTERS, type StationFilter } from '../lib/regions'
 import { normalize, stationCounts } from '../lib/status'
@@ -27,9 +27,6 @@ function StationList({ stations, selectedId, onSelect }: { stations: Station[]; 
               className={`station-list__item ${station.id === selectedId ? 'is-selected' : ''}`}
               onClick={() => onSelect(station)}
             >
-              <span className="station-list__pin tone-accent">
-                <Zap size={16} strokeWidth={2} fill="currentColor" aria-hidden />
-              </span>
               <span className="station-list__text">
                 <strong>{shortName(station.name)}</strong>
                 <span className="muted">
@@ -147,11 +144,10 @@ export function MapPage() {
           )}
         </div>
         {loading && !stations ? (
-          <Skeleton height="100%" radius={12} />
+          <Skeleton height="100%" radius={6} />
         ) : filtered.length === 0 ? (
-          <div className="card map-page__empty">
+          <div className="map-page__empty">
             <EmptyState
-              icon={<SearchX size={24} strokeWidth={ICON_STROKE} />}
               title="Aucune station trouvée"
               text={
                 query
@@ -163,7 +159,7 @@ export function MapPage() {
             />
           </div>
         ) : tilesFailed ? (
-          <div className="card map-page__fallback">
+          <div className="map-page__fallback">
             <Banner title="Carte indisponible">
               Les fonds de carte n’ont pas pu être chargés (pas d’accès à Internet). Voici la liste des stations.
             </Banner>
@@ -180,14 +176,14 @@ export function MapPage() {
             userPosition={userPosition}
             onTilesFailed={onTilesFailed}
             fitCorridor={filter === 'a1'}
-            topInset={desktop ? overlayHeight + 40 : 48}
+            topInset={desktop ? overlayHeight + 40 : 40}
           />
         )}
       </div>
 
       <aside className="map-page__side" aria-label="Station sélectionnée">
         {loading && !stations ? (
-          <CardSkeleton lines={6} />
+          <BlockSkeleton lines={6} />
         ) : selected ? (
           <StationCard
             ref={cardRef}
@@ -198,8 +194,8 @@ export function MapPage() {
             onChargeNow={(charger) => setSheet({ stationId: selected.id, chargerId: charger.id })}
           />
         ) : (
-          <div className="card">
-            <EmptyState icon={<MapPinOff size={24} strokeWidth={ICON_STROKE} />} title="Choisissez une station" text="Touchez une épingle sur la carte." />
+          <div className="card station-card">
+            <EmptyState title="Choisissez une station" text="Touchez une épingle sur la carte." />
           </div>
         )}
       </aside>

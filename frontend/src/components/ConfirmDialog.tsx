@@ -1,5 +1,4 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { Square } from 'lucide-react'
 
 /**
  * Petite fenetre de confirmation (action importante) : Echap ou "Annuler" ferme, focus sur l'action.
@@ -27,11 +26,6 @@ export function ConfirmDialog({ title, children, confirmLabel, cancelLabel = 'An
     <div className="sheet-layer sheet-layer--center">
       <button type="button" className="sheet-backdrop" aria-label={cancelLabel} tabIndex={-1} onClick={onCancel} />
       <section className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
-        {tone === 'danger' && (
-          <span className="dialog__icon tone-danger" aria-hidden>
-            <Square size={18} strokeWidth={2} fill="currentColor" />
-          </span>
-        )}
         <h2 id="confirm-title">{title}</h2>
         {children && (
           <div className="muted dialog__text" id="confirm-text">

@@ -1,28 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import {
-  Activity,
-  ArrowRight,
-  BatteryCharging,
-  CalendarDays,
-  CheckCircle2,
-  Clock,
-  Compass,
-  FileText,
-  Globe,
-  Headphones,
-  Leaf,
-  Mail,
-  MapPin,
-  Send,
-  ShieldCheck,
-  Sparkles,
-  Users,
-  Zap,
-} from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { DemoAccounts } from '../components/DemoAccounts'
-import { WelcomeScene } from '../components/Illustrations'
-import { Banner, ICON_STROKE, Pill } from '../components/ui'
+import { Banner, ICON_STROKE } from '../components/ui'
 
 export type LandingSection = 'home' | 'about' | 'services' | 'overview' | 'contact'
 
@@ -30,133 +10,68 @@ interface SectionProps {
   onEnterApp: () => void
 }
 
+/** Les faits du reseau, en fiche technique a cote du titre. */
+const NETWORK_FACTS = [
+  { title: '14 stations en Tunisie', text: 'Couverture de l’autoroute A1, du Grand Tunis et de Sfax.' },
+  { title: '28 bornes multi-standards', text: 'Connecteurs CCS, CHAdeMO et Type 2 jusqu’à 150 kW.' },
+  { title: 'Suivi en temps réel', text: 'Puissance instantanée, niveau de batterie et durée en direct.' },
+  { title: 'Tarifs HP / HC transparents', text: 'Facturation claire en TND selon les heures pleines et creuses.' },
+]
+
 export function HomeSection({ onEnterApp }: SectionProps) {
   return (
-    <div className="landing-section">
+    <>
       <section className="landing-hero">
-        <div className="landing-hero__text">
-          <Pill tone="accent" dot>
-            Réseau de recharge électrique · Tunisie
-          </Pill>
-          <h1>Bienvenue sur VoltPark</h1>
-          <p className="landing-hero__lead">
-            Localisez les bornes de recharge sur l’autoroute A1, le Grand Tunis et Sfax, accédez directement
-            aux services des stations, suivez votre charge en direct et consultez vos factures en toute
-            transparence.
-          </p>
-          <div className="landing-hero__actions">
-            <button type="button" className="btn btn--primary" onClick={onEnterApp}>
-              <Zap size={18} strokeWidth={2} fill="currentColor" aria-hidden />
-              Accéder à la carte
-            </button>
-            <Link to="/services" className="link-button">
-              Découvrir nos services <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
-            </Link>
-          </div>
-        </div>
-        <div className="landing-hero__highlights" aria-label="Points clés de la plateforme">
-          <div className="landing-stat card">
-            <span className="landing-stat__icon tone-accent" aria-hidden>
-              <MapPin size={20} strokeWidth={ICON_STROKE} />
-            </span>
-            <div>
-              <strong>14 stations en Tunisie</strong>
-              <p className="muted">Couverture de l’autoroute A1, du Grand Tunis et de Sfax.</p>
+        <div className="landing-hero__inner">
+          <div>
+            <h1>Bienvenue sur VoltPark</h1>
+            <p className="landing-hero__lead">
+              Localisez les bornes de recharge sur l’autoroute A1, le Grand Tunis et Sfax, accédez directement
+              aux services des stations, suivez votre charge en direct et consultez vos factures en toute
+              transparence.
+            </p>
+            <div className="landing-hero__actions">
+              <button type="button" className="btn btn--signal" onClick={onEnterApp}>
+                Accéder à la carte
+              </button>
+              <Link to="/services" className="link-button">
+                Découvrir nos services <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
+              </Link>
             </div>
           </div>
-          <div className="landing-stat card">
-            <span className="landing-stat__icon tone-success" aria-hidden>
-              <Zap size={20} strokeWidth={2} />
-            </span>
-            <div>
-              <strong>28 bornes multi-standards</strong>
-              <p className="muted">Connecteurs CCS, CHAdeMO et Type 2 jusqu’à 150 kW.</p>
-            </div>
-          </div>
-          <div className="landing-stat card">
-            <span className="landing-stat__icon tone-info" aria-hidden>
-              <Activity size={20} strokeWidth={ICON_STROKE} />
-            </span>
-            <div>
-              <strong>Suivi en temps réel</strong>
-              <p className="muted">Puissance instantanée, niveau de batterie et durée en direct.</p>
-            </div>
-          </div>
-          <div className="landing-stat card">
-            <span className="landing-stat__icon tone-warning" aria-hidden>
-              <FileText size={20} strokeWidth={ICON_STROKE} />
-            </span>
-            <div>
-              <strong>Tarifs HP / HC transparents</strong>
-              <p className="muted">Facturation claire en TND selon les heures pleines et creuses.</p>
-            </div>
-          </div>
+          <dl className="landing-hero__facts">
+            {NETWORK_FACTS.map(({ title, text }) => (
+              <div key={title}>
+                <dt>{title}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
-      <DemoAccounts />
-
-      <section className="landing-quicknav" aria-label="Explorer VoltPark">
-        <Link to="/about" className="card landing-quickcard">
-          <Users size={20} strokeWidth={ICON_STROKE} aria-hidden />
-          <div>
-            <h3>À propos</h3>
-            <p className="muted">Découvrez la vision VoltPark, le réseau en Tunisie et nos engagements.</p>
-          </div>
-          <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
-        </Link>
-        <Link to="/services" className="card landing-quickcard">
-          <Sparkles size={20} strokeWidth={ICON_STROKE} aria-hidden />
-          <div>
-            <h3>Services</h3>
-            <p className="muted">Localisation des bornes, charge en direct, réservations et facturation.</p>
-          </div>
-          <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
-        </Link>
-        <Link to="/overview" className="card landing-quickcard">
-          <Compass size={20} strokeWidth={ICON_STROKE} aria-hidden />
-          <div>
-            <h3>Aperçu</h3>
-            <p className="muted">Comment recharger étape par étape et vue d’ensemble des fonctionnalités.</p>
-          </div>
-          <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
-        </Link>
-        <Link to="/contact" className="card landing-quickcard">
-          <Mail size={20} strokeWidth={ICON_STROKE} aria-hidden />
-          <div>
-            <h3>Contact</h3>
-            <p className="muted">Contacter le service VoltPark pour toute question ou assistance.</p>
-          </div>
-          <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
-        </Link>
-      </section>
-
-      <div className="welcome__scene landing-scene">
-        <WelcomeScene />
+      <div className="landing-section">
+        <DemoAccounts />
       </div>
-    </div>
+    </>
   )
 }
 
 export function AboutSection({ onEnterApp }: SectionProps) {
   const commitments = [
     {
-      icon: Zap,
       title: 'Consultation libre',
       text: 'Consultez toutes les stations sans compte, puis choisissez ou créez un compte pour charger, réserver et suivre vos factures.',
     },
     {
-      icon: Clock,
       title: 'Recharge immédiate ou planifiée',
       text: 'Branchez-vous dès votre arrivée sur une borne disponible, ou réservez votre créneau à l’avance pour éviter toute attente.',
     },
     {
-      icon: Leaf,
       title: 'Maîtrise de votre consommation',
       text: 'Suivez les kWh consommés, les dépenses mensuelles et l’estimation de CO₂ évité depuis l’historique.',
     },
     {
-      icon: ShieldCheck,
       title: 'Tarifs lisibles et sans surprise',
       text: 'Consultez à l’avance le tarif par kWh en heures pleines, heures creuses et les frais d’occupation avant de charger.',
     },
@@ -165,9 +80,6 @@ export function AboutSection({ onEnterApp }: SectionProps) {
   return (
     <div className="landing-section">
       <header className="landing-head">
-        <Pill tone="accent" icon={<Globe size={14} strokeWidth={ICON_STROKE} aria-hidden />}>
-          À propos de VoltPark
-        </Pill>
         <h1>Votre partenaire de recharge électrique en Tunisie</h1>
         <p className="landing-lead">
           VoltPark accompagne les conducteurs de véhicules électriques au quotidien avec un réseau de bornes
@@ -175,69 +87,52 @@ export function AboutSection({ onEnterApp }: SectionProps) {
         </p>
       </header>
 
-      <div className="landing-grid landing-grid--3">
-        <article className="card card--padded landing-card">
-          <span className="landing-card__icon tone-accent" aria-hidden>
-            <MapPin size={22} strokeWidth={ICON_STROKE} />
-          </span>
-          <h2>Un réseau pensé pour vos trajets</h2>
-          <p className="muted">
+      <dl className="landing-rows">
+        <div>
+          <dt>Un réseau pensé pour vos trajets</dt>
+          <dd>
             Retrouvez 7 aires équipées sur l’autoroute A1 entre Tunis et Sfax ainsi que des stations dans le
             Grand Tunis et à Sfax pour voyager sereinement.
-          </p>
-        </article>
-        <article className="card card--padded landing-card">
-          <span className="landing-card__icon tone-success" aria-hidden>
-            <BatteryCharging size={22} strokeWidth={ICON_STROKE} />
-          </span>
-          <h2>Bornes rapides et compatibles</h2>
-          <p className="muted">
+          </dd>
+        </div>
+        <div>
+          <dt>Bornes rapides et compatibles</dt>
+          <dd>
             Des points de charge de 22 kW à 150 kW équipés des principaux standards (CCS, CHAdeMO et Type 2)
             pour répondre aux besoins de chaque véhicule.
-          </p>
-        </article>
-        <article className="card card--padded landing-card">
-          <span className="landing-card__icon tone-info" aria-hidden>
-            <FileText size={22} strokeWidth={ICON_STROKE} />
-          </span>
-          <h2>Transparence énergétique</h2>
-          <p className="muted">
+          </dd>
+        </div>
+        <div>
+          <dt>Transparence énergétique</dt>
+          <dd>
             Chaque session génère un récapitulatif détaillé distinguant l’énergie consommée en heures pleines
             (08:00–20:00) et en heures creuses.
-          </p>
-        </article>
-      </div>
-
-      <section className="card card--padded landing-team" aria-labelledby="values-title">
-        <div className="landing-team__header">
-          <div>
-            <h2 id="values-title">Pourquoi choisir VoltPark ?</h2>
-            <p className="muted">Une expérience conçue pour rendre chaque recharge rapide, fiable et prévisible.</p>
-          </div>
+          </dd>
         </div>
-        <div className="landing-grid landing-grid--2">
-          {commitments.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="landing-member">
-              <span className="landing-card__icon tone-accent" aria-hidden>
-                <Icon size={20} strokeWidth={ICON_STROKE} />
-              </span>
-              <div>
-                <h3>{title}</h3>
-                <p className="muted">{text}</p>
-              </div>
+      </dl>
+
+      <section aria-labelledby="values-title">
+        <h2 id="values-title" className="landing-subtitle">
+          Pourquoi choisir VoltPark ?
+        </h2>
+        <div className="landing-columns">
+          {commitments.map(({ title, text }) => (
+            <div key={title}>
+              <h3>{title}</h3>
+              <p className="muted">{text}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <div className="landing-cta card card--padded">
+      <div className="landing-cta">
         <div>
           <h2>Prêt à recharger avec VoltPark ?</h2>
           <p className="muted">Ouvrez directement le tableau de bord pour voir les stations et tous leurs services.</p>
         </div>
         <div className="landing-cta__actions">
           <button type="button" className="btn btn--primary" onClick={onEnterApp}>
-            Ouvrir le tableau de bord <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
+            Ouvrir le tableau de bord
           </button>
         </div>
       </div>
@@ -248,8 +143,6 @@ export function AboutSection({ onEnterApp }: SectionProps) {
 export function ServicesSection({ onEnterApp }: SectionProps) {
   const services = [
     {
-      icon: MapPin,
-      tone: 'accent' as const,
       title: 'Localisation & disponibilité des bornes',
       description:
         'Visualisez en un coup d’œil les bornes libres, occupées ou indisponibles, filtrez par zone (Autoroute A1, Grand Tunis, Sfax) et trouvez la puissance adaptée.',
@@ -260,8 +153,6 @@ export function ServicesSection({ onEnterApp }: SectionProps) {
       ],
     },
     {
-      icon: Zap,
-      tone: 'success' as const,
       title: 'Recharge immédiate & suivi en direct',
       description:
         'Démarrez votre charge directement depuis la station choisie et suivez l’évolution de la session seconde par seconde.',
@@ -272,8 +163,6 @@ export function ServicesSection({ onEnterApp }: SectionProps) {
       ],
     },
     {
-      icon: CalendarDays,
-      tone: 'info' as const,
       title: 'Réservation de créneaux',
       description:
         'Planifiez vos arrêts recharge à l’avance sur des créneaux de 30 minutes à 2 heures pour avoir l’assurance de trouver une borne prête à votre arrivée.',
@@ -284,8 +173,6 @@ export function ServicesSection({ onEnterApp }: SectionProps) {
       ],
     },
     {
-      icon: FileText,
-      tone: 'warning' as const,
       title: 'Facturation détaillée & historique',
       description:
         'Recevez immédiatement votre reçu à l’arrêt de la charge avec la répartition heures pleines / heures creuses et suivez vos statistiques du mois.',
@@ -300,9 +187,6 @@ export function ServicesSection({ onEnterApp }: SectionProps) {
   return (
     <div className="landing-section">
       <header className="landing-head">
-        <Pill tone="accent" icon={<Sparkles size={14} strokeWidth={ICON_STROKE} aria-hidden />}>
-          Services VoltPark
-        </Pill>
         <h1>Tout le parcours de recharge, de la carte à la facture</h1>
         <p className="landing-lead">
           Des services pensés pour simplifier chaque étape de votre recharge, du repérage d’une borne libre
@@ -310,34 +194,30 @@ export function ServicesSection({ onEnterApp }: SectionProps) {
         </p>
       </header>
 
-      <div className="landing-grid landing-grid--2">
-        {services.map(({ icon: Icon, tone, title, description, details }) => (
-          <article key={title} className="card card--padded landing-card">
-            <span className={`landing-card__icon tone-${tone}`} aria-hidden>
-              <Icon size={22} strokeWidth={ICON_STROKE} />
-            </span>
+      <div className="landing-rows">
+        {services.map(({ title, description, details }) => (
+          <article key={title}>
             <h2>{title}</h2>
-            <p className="muted">{description}</p>
-            <ul className="landing-list">
-              {details.map((item) => (
-                <li key={item}>
-                  <CheckCircle2 size={15} strokeWidth={2} aria-hidden />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+            <div>
+              <p>{description}</p>
+              <ul className="landing-list">
+                {details.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
           </article>
         ))}
       </div>
 
-      <div className="landing-cta card card--padded">
+      <div className="landing-cta">
         <div>
           <h2>Essayez nos services dès maintenant</h2>
           <p className="muted">Accédez directement au tableau de bord des stations et bornes.</p>
         </div>
         <div className="landing-cta__actions">
           <button type="button" className="btn btn--primary" onClick={onEnterApp}>
-            Ouvrir le tableau de bord <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
+            Ouvrir le tableau de bord
           </button>
         </div>
       </div>
@@ -371,25 +251,21 @@ export function OverviewSection({ onEnterApp }: SectionProps) {
 
   const spaces = [
     {
-      icon: MapPin,
       badge: 'Stations & Carte',
       title: 'Carte interactive et services des stations',
       text: 'Consultez les 14 stations en Tunisie, filtrez par corridor ou puissance et vérifiez tous les services, tarifs et connecteurs de chaque borne.',
     },
     {
-      icon: BatteryCharging,
       badge: 'Ma charge',
       title: 'Tableau de bord en temps réel',
       text: 'Gardez un œil sur la session active grâce à la jauge de batterie, au graphique de puissance instantanée et au contrôle d’arrêt sécurisé.',
     },
     {
-      icon: CalendarDays,
       badge: 'Réservations',
       title: 'Planification des recharges',
       text: 'Réservez votre borne selon le jour, l’heure et la durée souhaitée, suivez le compte à rebours et démarrez la session dès l’ouverture du créneau.',
     },
     {
-      icon: FileText,
       badge: 'Historique',
       title: 'Suivi mensuel et factures',
       text: 'Accédez aux indicateurs du mois (énergie en kWh, montant total en DT, nombre de sessions, CO₂ évité) et consultez chaque facture détaillée.',
@@ -399,60 +275,54 @@ export function OverviewSection({ onEnterApp }: SectionProps) {
   return (
     <div className="landing-section">
       <header className="landing-head">
-        <Pill tone="info" icon={<Compass size={14} strokeWidth={ICON_STROKE} aria-hidden />}>
-          Aperçu de VoltPark
-        </Pill>
         <h1>Comment fonctionne la plateforme au quotidien</h1>
         <p className="landing-lead">
           VoltPark rassemble dans une interface claire tout le nécessaire pour localiser une borne, recharger un véhicule et suivre les factures sans effort.
         </p>
       </header>
 
-      <section className="card card--padded" aria-labelledby="journey-title">
-        <h2 id="journey-title" className="card__title">
+      <section aria-labelledby="journey-title">
+        <h2 id="journey-title" className="landing-subtitle">
           Votre parcours en 4 étapes
         </h2>
-        <div className="landing-steps">
+        <ol className="landing-columns">
           {steps.map((item) => (
-            <div key={item.step} className="landing-step">
+            <li key={item.step}>
               <span className="landing-step__num">{item.step}</span>
               <h3>{item.title}</h3>
               <p className="muted">{item.text}</p>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
       </section>
 
       <section aria-labelledby="spaces-title">
-        <h2 id="spaces-title" className="section-title">
+        <h2 id="spaces-title" className="landing-subtitle">
           Les espaces clés de l’application
         </h2>
-        <div className="landing-grid landing-grid--2">
-          {spaces.map(({ icon: Icon, badge, title, text }) => (
-            <article key={title} className="card card--padded landing-card">
-              <div className="landing-card__top">
-                <span className="landing-card__icon tone-accent" aria-hidden>
-                  <Icon size={20} strokeWidth={ICON_STROKE} />
-                </span>
-                <Pill tone="neutral" small>
-                  {badge}
-                </Pill>
+        <div className="landing-rows">
+          {spaces.map(({ badge, title, text }) => (
+            <article key={title}>
+              <h3>{badge}</h3>
+              <div>
+                <p>
+                  <strong>{title}</strong>
+                </p>
+                <p>{text}</p>
               </div>
-              <h3>{title}</h3>
-              <p className="muted">{text}</p>
             </article>
           ))}
         </div>
       </section>
 
-      <div className="landing-cta card card--padded">
+      <div className="landing-cta">
         <div>
           <h2>Découvrir VoltPark sur le terrain</h2>
           <p className="muted">Ouvrez le tableau de bord pour consulter les stations et bornes disponibles.</p>
         </div>
         <div className="landing-cta__actions">
           <button type="button" className="btn btn--primary" onClick={onEnterApp}>
-            Ouvrir le tableau de bord <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
+            Ouvrir le tableau de bord
           </button>
         </div>
       </div>
@@ -481,9 +351,6 @@ export function ContactSection() {
   return (
     <div className="landing-section">
       <header className="landing-head">
-        <Pill tone="accent" icon={<Mail size={14} strokeWidth={ICON_STROKE} aria-hidden />}>
-          Contact
-        </Pill>
         <h1>Contacter le service VoltPark</h1>
         <p className="landing-lead">
           Une question sur nos stations, les bornes ou la facturation ? Notre équipe vous répond rapidement.
@@ -491,36 +358,28 @@ export function ContactSection() {
       </header>
 
       <div className="landing-contact">
-        <div className="stack">
-          <div className="card card--padded landing-card">
-            <span className="landing-card__icon tone-accent" aria-hidden>
-              <Mail size={20} strokeWidth={ICON_STROKE} />
-            </span>
-            <h2>Messagerie directe</h2>
-            <p className="muted">
-              Écrivez-nous à : <a href="mailto:contact@voltpark.tn">contact@voltpark.tn</a>
-            </p>
+        <dl className="landing-contact__facts">
+          <div>
+            <dt>Messagerie directe</dt>
+            <dd>
+              Écrivez-nous à :{' '}
+              <a href="mailto:contact@voltpark.tn" className="link-button">
+                contact@voltpark.tn
+              </a>
+            </dd>
           </div>
-          <div className="card card--padded landing-card">
-            <span className="landing-card__icon tone-info" aria-hidden>
-              <MapPin size={20} strokeWidth={ICON_STROKE} />
-            </span>
-            <h2>Zone de couverture</h2>
-            <p className="muted">Autoroute A1 (Tunis – Sfax), Grand Tunis et Sfax, Tunisie.</p>
+          <div>
+            <dt>Zone de couverture</dt>
+            <dd>Autoroute A1 (Tunis – Sfax), Grand Tunis et Sfax, Tunisie.</dd>
           </div>
-          <div className="card card--padded landing-card">
-            <span className="landing-card__icon tone-success" aria-hidden>
-              <Headphones size={20} strokeWidth={ICON_STROKE} />
-            </span>
-            <h2>Assistance conducteurs</h2>
-            <p className="muted">
-              Support dédié 7j/7 pour le suivi des stations, vos réservations et vos factures.
-            </p>
+          <div>
+            <dt>Assistance conducteurs</dt>
+            <dd>Support dédié 7j/7 pour le suivi des stations, vos réservations et vos factures.</dd>
           </div>
-        </div>
+        </dl>
 
-        <section className="card card--padded" aria-labelledby="contact-form-title">
-          <h2 id="contact-form-title" className="card__title">
+        <section aria-labelledby="contact-form-title">
+          <h2 id="contact-form-title" className="section-title">
             Envoyer un message
           </h2>
           {sent ? (
@@ -580,7 +439,7 @@ export function ContactSection() {
               </label>
               <div className="form__actions">
                 <button type="submit" className="btn btn--primary">
-                  <Send size={16} strokeWidth={ICON_STROKE} aria-hidden /> Envoyer le message
+                  Envoyer le message
                 </button>
               </div>
             </form>

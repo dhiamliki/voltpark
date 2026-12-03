@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Trash2, X } from 'lucide-react'
 import { deleteResource, updateResource, type Resource } from '../api/admin'
 
 export type Field = {
@@ -56,8 +56,7 @@ export function ResourceDialog({ state, onClose, onDone }: {
   return (
     <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose() }}>
       <form className="modal-card" role="dialog" aria-modal="true" aria-labelledby="resource-dialog-title" onSubmit={(event) => void submit(event)}>
-        <div className="modal-heading"><div className="modal-icon">{deleting ? <Trash2 size={20} /> : <Pencil size={20} />}</div><button type="button" className="icon-button" onClick={onClose} aria-label="Fermer">×</button></div>
-        <h2 id="resource-dialog-title">{deleting ? `Supprimer ${state.title} ?` : `Modifier ${state.title}`}</h2>
+        <div className="modal-heading"><h2 id="resource-dialog-title">{deleting ? `Supprimer ${state.title} ?` : `Modifier ${state.title}`}</h2><button type="button" className="icon-button" onClick={onClose} aria-label="Fermer"><X size={20} strokeWidth={1.75} /></button></div>
         {deleting && <p className="muted">L’historique (sessions et factures) est conservé.</p>}
         {error && <div className="notice notice-error" role="alert">{error}</div>}
         {state.kind === 'edit' && state.fields.map((field) => (
@@ -74,7 +73,7 @@ export function ResourceDialog({ state, onClose, onDone }: {
         ))}
         <div className="modal-actions">
           <button type="button" className="button button-secondary" disabled={busy} onClick={onClose}>Annuler</button>
-          <button className={`button ${deleting ? 'button-danger-soft' : 'button-primary'}`} disabled={busy}>{busy ? 'En cours…' : deleting ? 'Confirmer la suppression' : 'Enregistrer'}</button>
+          <button className={`button ${deleting ? 'button-danger' : 'button-primary'}`} disabled={busy}>{busy ? 'En cours…' : deleting ? 'Confirmer la suppression' : 'Enregistrer'}</button>
         </div>
       </form>
     </div>
@@ -85,8 +84,8 @@ export function ResourceDialog({ state, onClose, onDone }: {
 export function ResourceActions({ label, onEdit, onDelete }: { label: string; onEdit: () => void; onDelete: () => void }) {
   return (
     <>
-      <button type="button" className="button button-small button-secondary" aria-label={`Modifier ${label}`} title="Modifier" onClick={onEdit}><Pencil size={14} /></button>
-      <button type="button" className="button button-small button-danger-soft" aria-label={`Supprimer ${label}`} title="Supprimer" onClick={onDelete}><Trash2 size={14} /></button>
+      <button type="button" className="icon-button" aria-label={`Modifier ${label}`} title="Modifier" onClick={onEdit}><Pencil size={16} strokeWidth={1.75} /></button>
+      <button type="button" className="icon-button icon-button-danger" aria-label={`Supprimer ${label}`} title="Supprimer" onClick={onDelete}><Trash2 size={16} strokeWidth={1.75} /></button>
     </>
   )
 }

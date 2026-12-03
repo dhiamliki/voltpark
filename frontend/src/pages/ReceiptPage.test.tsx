@@ -6,6 +6,9 @@ import { DriverProvider } from '../state/DriverContext'
 import { json, mockApi } from '../test/mockApi'
 import { ReceiptPage } from './ReceiptPage'
 
+/** Une grandeur et son unite sont dans deux elements : on compare le texte complet. */
+const qty = (text: string) => (_: string, element: Element | null) => element?.className === 'qty' && element.textContent === text
+
 const session = {
   id: 's-9',
   driverId: 2,
@@ -64,11 +67,11 @@ describe('Charge terminée', () => {
     renderReceipt()
 
     expect(await screen.findByRole('heading', { name: 'Charge terminée !' })).toBeInTheDocument()
-    expect(await screen.findByText('6,300 DT')).toBeInTheDocument()
-    expect(screen.getByText('1,680 DT')).toBeInTheDocument()
-    expect(screen.getByText('0,000 DT')).toBeInTheDocument()
+    expect(await screen.findByText(qty('6,300 DT'))).toBeInTheDocument()
+    expect(screen.getByText(qty('1,680 DT'))).toBeInTheDocument()
+    expect(screen.getByText(qty('0,000 DT'))).toBeInTheDocument()
     const total = screen.getByText('Total').parentElement as HTMLElement
-    expect(within(total).getByText('7,980 DT')).toBeInTheDocument()
+    expect(within(total).getByText(qty('7,980 DT'))).toBeInTheDocument()
     expect(await screen.findByText('× 0,600 DT/kWh')).toBeInTheDocument()
     // charge simulee x60 : 2 min reelles = 2 h de charge
     expect(screen.getByText('02:00:00')).toBeInTheDocument()
@@ -81,6 +84,6 @@ describe('Charge terminée', () => {
     renderReceipt('PENDING_ENERGY')
     expect(await screen.findByText('En attente d’énergie')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Recalculer/ })).toBeInTheDocument()
-    expect(screen.queryByText('7,980 DT')).not.toBeInTheDocument()
+    expect(screen.queryByText(qty('7,980 DT'))).not.toBeInTheDocument()
   })
 })

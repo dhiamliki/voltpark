@@ -26,10 +26,7 @@ export function ChargeBar() {
           </span>
           <span className="charge-bar__text">
             <span>Démarrage en attente</span>
-            <span>
-              <span className="charge-bar__sep">· </span>
-              {station}
-            </span>
+            <span>{station}</span>
           </span>
         </Link>
         <button type="button" className="btn btn--outline btn--small" onClick={() => retry(current)} disabled={busy}>
@@ -49,18 +46,12 @@ export function ChargeBar() {
         <span className="charge-bar__text">
           <span>Charge en cours</span>
           <span>
-            <span className="charge-bar__sep">· </span>
             {station}
-            {latest && (
-              <>
-                {' '}
-                · {latest.socPercent ?? '—'} % · {formatKw(latest.powerKw)} kW
-              </>
-            )}
+            {latest && ` · ${latest.socPercent ?? '—'} % · ${formatKw(latest.powerKw)} kW`}
           </span>
         </span>
         <span className="charge-bar__open">
-          Voir ma charge <ArrowRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
+          Voir<span className="charge-bar__open-detail"> ma charge</span> <ArrowRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
         </span>
       </Link>
     </div>

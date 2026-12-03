@@ -46,10 +46,10 @@ describe('parcours', () => {
     mockApi()
     renderApp('/')
 
-    expect(await screen.findByRole('button', { name: /Nour Chaabane.*compte bloqué/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Nour Chaabane.*Compte bloqué/ })).toBeInTheDocument()
     expect(screen.queryByText('Conducteur Ordinaire')).not.toBeInTheDocument()
     const sami = screen.getByRole('button', { name: /Sami Riahi/ })
-    expect(sami).toHaveTextContent('Compte démo · badge révoqué sur la borne')
+    expect(sami).toHaveTextContent('Badge révoqué sur la borne')
 
     await userEvent.click(sami)
     expect(localStorage.getItem('voltpark.driverId')).toBe('5')

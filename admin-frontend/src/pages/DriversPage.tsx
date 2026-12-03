@@ -1,7 +1,9 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { BadgeCheck, Ban, Check, CirclePlus, CreditCard, Search, ShieldCheck, UserRoundPlus } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { createDriver, setBadgeActive, setDriverBlocked } from '../api/admin'
 import { ResourceActions, ResourceDialog, type DialogState } from '../components/ResourceDialogs'
+import { Metric } from '../components/Metric'
+import { Status } from '../components/Status'
 import { PageHeader } from '../components/PageHeader'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { counted, pluralize } from '../utils/plural'
@@ -83,25 +85,24 @@ export function DriversPage() {
   return (
     <section>
       <PageHeader
-        title="Gestion des conducteurs"
-        description="Gérez les comptes, les accès au réseau et les tags RFID."
-        action={<button className="button button-primary" onClick={() => setDialogOpen(true)}><UserRoundPlus size={17} />Nouveau conducteur</button>}
+        title="Conducteurs"
+        action={<button className="button button-primary" onClick={() => setDialogOpen(true)}>Nouveau conducteur</button>}
       />
-      {feedback && <div className={`notice notice-${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.text}<button className="notice-close" onClick={() => setFeedback(null)} aria-label="Fermer">×</button></div>}
+      {feedback && <div className={`notice notice-${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.text}<button className="notice-close" onClick={() => setFeedback(null)} aria-label="Fermer"><X size={16} /></button></div>}
       {loading && <LoadingState />}
       {error && <ErrorState message={error} onRetry={() => void reload()} />}
       {data && !loading && (
         <>
-          <div className="driver-summary">
-            <div><UsersSummaryIcon /><span><strong>{data.drivers.length}</strong><small>{pluralize(data.drivers.length, 'Conducteur inscrit')}</small></span></div>
-            <div><ShieldCheck size={19} /><span><strong>{blockedCount}</strong><small>{pluralize(blockedCount, 'Compte bloqué')}</small></span></div>
-            <div><CreditCard size={19} /><span><strong>{badgeOffCount}</strong><small>{pluralize(badgeOffCount, 'Tag désactivé')}</small></span></div>
+          <div className="metrics">
+            <Metric label={pluralize(data.drivers.length, 'Conducteur inscrit')} value={data.drivers.length} />
+            <Metric label={pluralize(blockedCount, 'Compte bloqué')} value={blockedCount} />
+            <Metric label={pluralize(badgeOffCount, 'Tag désactivé')} value={badgeOffCount} />
           </div>
-          <article className="panel driver-panel">
-            <div className="table-toolbar">
-              <div><h2>Liste des conducteurs</h2><p>{counted(drivers.length, 'résultat')}</p></div>
+          <section className="block">
+            <div className="block-head">
+              <h2>Liste des conducteurs <span className="count">{counted(drivers.length, 'résultat')}</span></h2>
               <div className="table-filters">
-                <label className="search-field"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom, e-mail ou tag…" /></label>
+                <label className="search-field"><Search size={16} aria-hidden /><span className="visually-hidden">Rechercher un conducteur</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom, e-mail ou tag…" /></label>
                 <select aria-label="Filtrer les conducteurs" value={filter} onChange={(event) => setFilter(event.target.value as DriverFilter)}>
                   <option value="all">Tous les comptes</option>
                   <option value="active">Comptes actifs</option>
@@ -111,23 +112,23 @@ export function DriversPage() {
               </div>
             </div>
             <div className="table-scroll">
-              <table className="data-table driver-table">
-                <thead><tr><th>Conducteur</th><th>Tag RFID</th><th>Compte</th><th>Tag</th><th>Ajouté le</th><th>Actions</th></tr></thead>
+              <table className="data-table stack-table">
+                <thead><tr><th>Conducteur</th><th>Tag RFID</th><th>Compte</th><th>Tag</th><th>Ajouté le</th><th className="num">Actions</th></tr></thead>
                 <tbody>
                   {drivers.map((driver) => (
                     <tr key={driver.id}>
-                      <td><div className="person-cell"><div className="person-avatar">{driver.name.slice(0, 1).toUpperCase()}</div><div><strong>{driver.name}</strong><span>{driver.email}</span></div></div></td>
-                      <td><code className="tag-code">{driver.badgeId}</code></td>
-                      <td><span className={`pill ${driver.blocked ? 'pill-danger' : 'pill-success'}`}>{driver.blocked ? 'Bloqué' : 'Actif'}</span></td>
-                      <td><span className={`pill ${driver.badgeActive ? 'pill-success' : 'pill-warning'}`}>{driver.badgeActive ? 'Actif' : 'Désactivé'}</span></td>
-                      <td className="muted-cell">{formatDate(driver.createdAt)}</td>
-                      <td>
+                      <td><strong>{driver.name}</strong><span className="cell-sub">{driver.email}</span></td>
+                      <td data-label="Tag RFID">{driver.badgeId}</td>
+                      <td data-label="Compte"><Status tone={driver.blocked ? 'danger' : 'success'}>{driver.blocked ? 'Bloqué' : 'Actif'}</Status></td>
+                      <td data-label="Tag"><Status tone={driver.badgeActive ? 'success' : 'warning'}>{driver.badgeActive ? 'Actif' : 'Désactivé'}</Status></td>
+                      <td data-label="Ajouté le" className="muted">{formatDate(driver.createdAt)}</td>
+                      <td className="num">
                         <div className="row-actions">
-                          <button className={`button button-small ${driver.blocked ? 'button-secondary' : 'button-danger-soft'}`} disabled={busyDriver === driver.id} onClick={() => void updateDriver(driver, 'block')}>
-                            {driver.blocked ? <ShieldCheck size={14} /> : <Ban size={14} />}{driver.blocked ? 'Débloquer' : 'Bloquer'}
+                          <button className="button button-small button-secondary" disabled={busyDriver === driver.id} onClick={() => void updateDriver(driver, 'block')}>
+                            {driver.blocked ? 'Débloquer' : 'Bloquer'}
                           </button>
-                          <button className={`button button-small ${driver.badgeActive ? 'button-secondary' : 'button-success-soft'}`} disabled={busyDriver === driver.id} onClick={() => void updateDriver(driver, 'badge')}>
-                            {driver.badgeActive ? <Ban size={14} /> : <BadgeCheck size={14} />}{driver.badgeActive ? 'Désactiver tag' : 'Activer tag'}
+                          <button className="button button-small button-secondary" disabled={busyDriver === driver.id} onClick={() => void updateDriver(driver, 'badge')}>
+                            {driver.badgeActive ? 'Désactiver tag' : 'Activer tag'}
                           </button>
                           <ResourceActions
                             label={driver.name}
@@ -151,7 +152,7 @@ export function DriversPage() {
                 </tbody>
               </table>
             </div>
-          </article>
+          </section>
         </>
       )}
 
@@ -164,22 +165,16 @@ export function DriversPage() {
       )}
       {dialogOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setDialogOpen(false) }}>
-          <form className="modal-card" onSubmit={(event) => void submitDriver(event)} aria-labelledby="create-driver-title">
-            <div className="modal-heading"><div className="modal-icon"><CirclePlus size={20} /></div><button type="button" className="icon-button" onClick={() => setDialogOpen(false)} aria-label="Fermer">×</button></div>
-            <h2 id="create-driver-title">Ajouter un conducteur</h2>
+          <form className="modal-card" role="dialog" aria-modal="true" onSubmit={(event) => void submitDriver(event)} aria-labelledby="create-driver-title">
+            <div className="modal-heading"><h2 id="create-driver-title">Ajouter un conducteur</h2><button type="button" className="icon-button" onClick={() => setDialogOpen(false)} aria-label="Fermer"><X size={20} strokeWidth={1.75} /></button></div>
             <p className="muted">Un tag RFID unique sera attribué automatiquement à la création.</p>
             <label>Nom complet<input required maxLength={100} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Ex. Amira Ben Salem" /></label>
             <label>Adresse e-mail<input required type="email" maxLength={150} value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="amira@exemple.tn" /></label>
             <label>Téléphone <span className="optional-label">facultatif</span><input type="tel" value={form.phoneNumber} onChange={(event) => setForm({ ...form, phoneNumber: event.target.value })} placeholder="+216 20 000 000" /></label>
-            <div className="tag-preview"><CreditCard size={17} /><span>Référence générée automatiquement</span><Check size={16} /></div>
             <div className="modal-actions"><button type="button" className="button button-secondary" disabled={saving} onClick={() => setDialogOpen(false)}>Annuler</button><button className="button button-primary" disabled={saving}>{saving ? 'Création…' : 'Créer le conducteur'}</button></div>
           </form>
         </div>
       )}
     </section>
   )
-}
-
-function UsersSummaryIcon() {
-  return <UserRoundPlus size={19} />
 }

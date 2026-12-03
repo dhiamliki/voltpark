@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Square, Timer, Zap } from 'lucide-react'
+import { Square, Timer } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { voltpark, type Session } from '../api/voltpark'
 import { connectorName, powerLabel } from '../lib/chargers'
@@ -11,7 +11,7 @@ import { useCharge } from '../state/ChargeContext'
 import { ConfirmDialog } from './ConfirmDialog'
 import { PowerChart } from './PowerChart'
 import { ProgressRing } from './ProgressRing'
-import { ErrorBanner, ICON_STROKE, Pill } from './ui'
+import { ErrorBanner, ICON_STROKE, Pill, Qty } from './ui'
 
 function useRealElapsed(startedAt?: string) {
   const [now, setNow] = useState(() => Date.now())
@@ -26,7 +26,7 @@ function useRealElapsed(startedAt?: string) {
 export function SimulationChip() {
   return (
     <span className="sim-chip" tabIndex={0} aria-describedby="sim-tooltip">
-      <Pill tone="neutral" icon={<Timer size={13} strokeWidth={2} aria-hidden />}>
+      <Pill tone="neutral" icon={<Timer size={14} strokeWidth={2} aria-hidden />}>
         Simulation ×{SIMULATION_FACTOR}
       </Pill>
       <span id="sim-tooltip" role="tooltip" className="sim-chip__tooltip">
@@ -72,14 +72,12 @@ export function LiveSessionPanel({ session }: { session: Session }) {
   }
 
   return (
-    <section className="card live" aria-label="Charge en cours">
+    <section className="live" aria-label="Charge en cours">
       <header className="live__header">
-        <Zap size={20} strokeWidth={2} fill="currentColor" className="live__bolt" aria-hidden />
         <h2 className="live__title">
           <span>{station ? shortName(station.name) : 'Charge en cours'}</span>
           <span className="live__meta">
-            {' '}
-            · {chargerLabel(session.chargerId)}
+            {chargerLabel(session.chargerId)}
             {charger && ` · ${connectorName(charger)} ${powerLabel(charger.maxPowerKw)}`}
           </span>
         </h2>
@@ -89,7 +87,7 @@ export function LiveSessionPanel({ session }: { session: Session }) {
               Live
             </Pill>
           )}
-          {(state === 'waiting' || state === 'connecting') && <Pill tone="warning" icon={<Timer size={13} strokeWidth={2} aria-hidden />}>En attente des mesures</Pill>}
+          {(state === 'waiting' || state === 'connecting') && <Pill tone="warning" icon={<Timer size={14} strokeWidth={2} aria-hidden />}>En attente des mesures</Pill>}
           {state === 'ended' && <Pill tone="neutral">Terminée</Pill>}
           <SimulationChip />
         </span>
@@ -98,18 +96,18 @@ export function LiveSessionPanel({ session }: { session: Session }) {
       <ErrorBanner error={error} title="L’arrêt a échoué" />
 
       <div className="live__main">
-        <ProgressRing percent={latest?.socPercent ?? null} label={latest ? ringLabel : 'connexion…'} size={compact ? 132 : 168} stroke={compact ? 12 : 14} />
+        <ProgressRing percent={latest?.socPercent ?? null} label={latest ? ringLabel : 'connexion…'} size={compact ? 136 : 168} stroke={compact ? 8 : 10} />
         <dl className="live__stats">
           <div>
             <dt>Puissance</dt>
             <dd>
-              {formatKw(latest?.powerKw)} <span className="unit">kW</span>
+              <Qty>{`${formatKw(latest?.powerKw)} kW`}</Qty>
             </dd>
           </div>
           <div>
             <dt>Énergie</dt>
             <dd>
-              {formatKwh(latest?.energyKwh)} <span className="unit">kWh</span>
+              <Qty>{`${formatKwh(latest?.energyKwh)} kWh`}</Qty>
             </dd>
           </div>
           <div title={`Temps réel écoulé : ${formatDuration(realElapsed)}`}>

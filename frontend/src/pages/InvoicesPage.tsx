@@ -4,7 +4,7 @@ import { RotateCw } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { voltpark, type Invoice, type Station } from '../api/voltpark'
 import { StatusPill } from '../components/StatusPill'
-import { Banner, Breadcrumbs, CardSkeleton, ErrorBanner, ICON_STROKE } from '../components/ui'
+import { Banner, Breadcrumbs, BlockSkeleton, ErrorBanner, ICON_STROKE, Qty } from '../components/ui'
 import { chargerLabel, formatDateTime, formatDuration, formatKwh, formatKwhMetered, formatMoney, shortName } from '../lib/format'
 import { chargeSeconds } from '../lib/stats'
 import { INVOICE_STYLES } from '../lib/status'
@@ -65,7 +65,7 @@ function InvoiceDetail({ invoice, station, onUpdated }: { invoice: Invoice; stat
       <ErrorBanner error={error} title="Le recalcul a échoué" />
 
       <div className="table-wrap">
-        <table className="table invoice__lines">
+        <table className="table invoice__lines table--stack">
           <thead>
             <tr>
               <th scope="col">Détail</th>
@@ -77,21 +77,21 @@ function InvoiceDetail({ invoice, station, onUpdated }: { invoice: Invoice; stat
           <tbody>
             <tr>
               <th scope="row">Énergie heures pleines (HP)</th>
-              <td className="num">{formatKwhMetered(invoice.peakKwh)} kWh</td>
-              <td className="num">{peakPrice == null ? '—' : `${formatMoney(peakPrice, invoice.currency)}/kWh`}</td>
-              <td className="num">{money(invoice.peakEnergyCost)}</td>
+              <td data-label="Quantité" className="num"><Qty>{`${formatKwhMetered(invoice.peakKwh)} kWh`}</Qty></td>
+              <td data-label="Prix" className="num"><Qty>{peakPrice == null ? '—' : `${formatMoney(peakPrice, invoice.currency)}/kWh`}</Qty></td>
+              <td data-label="Montant" className="num"><Qty>{money(invoice.peakEnergyCost)}</Qty></td>
             </tr>
             <tr>
               <th scope="row">Énergie heures creuses (HC)</th>
-              <td className="num">{formatKwhMetered(invoice.offPeakKwh)} kWh</td>
-              <td className="num">{offPeakPrice == null ? '—' : `${formatMoney(offPeakPrice, invoice.currency)}/kWh`}</td>
-              <td className="num">{money(invoice.offPeakEnergyCost)}</td>
+              <td data-label="Quantité" className="num"><Qty>{`${formatKwhMetered(invoice.offPeakKwh)} kWh`}</Qty></td>
+              <td data-label="Prix" className="num"><Qty>{offPeakPrice == null ? '—' : `${formatMoney(offPeakPrice, invoice.currency)}/kWh`}</Qty></td>
+              <td data-label="Montant" className="num"><Qty>{money(invoice.offPeakEnergyCost)}</Qty></td>
             </tr>
             <tr>
               <th scope="row">Frais d’occupation</th>
-              <td className="num">{invoice.idleDurationMinutes ?? 0} min</td>
-              <td className="num muted">après 15 min</td>
-              <td className="num">{money(invoice.idleFee)}</td>
+              <td data-label="Quantité" className="num"><Qty>{`${invoice.idleDurationMinutes ?? 0} min`}</Qty></td>
+              <td data-label="Prix" className="num muted">après 15 min</td>
+              <td data-label="Montant" className="num"><Qty>{money(invoice.idleFee)}</Qty></td>
             </tr>
           </tbody>
         </table>
@@ -99,7 +99,7 @@ function InvoiceDetail({ invoice, station, onUpdated }: { invoice: Invoice; stat
 
       <dl className="invoice__total">
         <dt>Total ({formatKwhMetered(invoice.totalEnergyKwh)} kWh)</dt>
-        <dd>{money(invoice.totalAmount)}</dd>
+        <dd><Qty>{money(invoice.totalAmount)}</Qty></dd>
       </dl>
     </article>
   )
@@ -108,10 +108,10 @@ function InvoiceDetail({ invoice, station, onUpdated }: { invoice: Invoice; stat
 /** Session facturee : station, borne, horaires, duree et energie. */
 function InvoiceSession({ sessionId, station }: { sessionId?: string; station?: Station }) {
   const session = useLoad(sessionId ? () => voltpark.session(sessionId) : null, `session-${sessionId}`)
-  if (!session.data) return <CardSkeleton lines={5} />
+  if (!session.data) return <BlockSkeleton lines={5} />
   const s = session.data
   return (
-    <aside className="card card--padded invoice-session" aria-labelledby="invoice-session-title">
+    <aside className="invoice-session" aria-labelledby="invoice-session-title">
       <h3 id="invoice-session-title">Session</h3>
       <dl className="facts">
         <div>
@@ -136,10 +136,10 @@ function InvoiceSession({ sessionId, station }: { sessionId?: string; station?: 
         </div>
         <div>
           <dt>Énergie</dt>
-          <dd>{formatKwh(s.totalEnergyKwh)} kWh</dd>
+          <dd><Qty>{`${formatKwh(s.totalEnergyKwh)} kWh`}</Qty></dd>
         </div>
       </dl>
-      <Link to="/historique" className="btn btn--outline btn--block">
+      <Link to="/historique" className="link-button">
         Historique des sessions
       </Link>
     </aside>
@@ -167,7 +167,7 @@ export function InvoiceDetailPage() {
       {error ? (
         <ErrorBanner error={error} title="Facture introuvable" />
       ) : !invoice ? (
-        <CardSkeleton lines={6} />
+        <BlockSkeleton lines={6} />
       ) : (
         <div className="invoice-layout">
           <InvoiceDetail invoice={invoice} station={station} onUpdated={setUpdated} />

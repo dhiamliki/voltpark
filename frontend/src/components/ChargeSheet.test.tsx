@@ -8,6 +8,9 @@ import { DriverProvider } from '../state/DriverContext'
 import { calls, json, mockApi, station } from '../test/mockApi'
 import { ChargeSheet } from './ChargeSheet'
 
+/** Une grandeur et son unite sont dans deux elements : on compare le texte complet. */
+const qty = (text: string) => (_: string, element: Element | null) => element?.className === 'qty' && element.textContent === text
+
 function renderSheet(onChooseAnother = vi.fn()) {
   const s = station as Station
   return render(
@@ -46,7 +49,7 @@ describe('ChargeSheet (Charger maintenant)', () => {
     expect(screen.getByText('Borne 1')).toBeInTheDocument()
     expect(screen.getByText('CP-460375-1')).toBeInTheDocument()
     expect(screen.getByText('CCS')).toBeInTheDocument()
-    expect(screen.getByText('0,600 DT/kWh')).toBeInTheDocument()
+    expect(screen.getByText(qty('0,600 DT/kWh'))).toBeInTheDocument()
     expect(await screen.findByText('TAG-002')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /Démarrer la charge/ }))

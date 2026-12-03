@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { Activity, CalendarDays, ChevronRight, Clock, History, LogIn, LogOut, UserCog, UserPlus, Zap } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { ApiError } from '../api/client'
 import type { Driver, DriverRequest } from '../api/voltpark'
 import { DemoAccounts } from '../components/DemoAccounts'
 import { DriverForm } from '../components/DriverForm'
 import { Banner, ErrorBanner, ICON_STROKE, PageHeader, Pill } from '../components/ui'
-import { pageMeta } from '../lib/pages'
 
 import { currentTariffPeriod } from '../lib/tariff'
 import { useCharge } from '../state/ChargeContext'
@@ -74,13 +73,13 @@ function IdentifierSignIn() {
   }
 
   return (
-    <form className="form settings__signin" onSubmit={submit} noValidate>
+    <form className="form" onSubmit={submit} noValidate>
       {message && <p className="field__error">{message}</p>}
       <label className="field">
         <span className="field__label">E-mail ou badge RFID</span>
         <input className="input" value={identifier} onChange={(event) => { setIdentifier(event.target.value); setMessage(null) }} placeholder="nom@exemple.tn ou numéro de badge" autoComplete="username" />
       </label>
-      <button type="submit" className="btn btn--outline"><LogIn size={16} strokeWidth={ICON_STROKE} aria-hidden /> Se connecter</button>
+      <button type="submit" className="btn btn--outline">Se connecter</button>
     </form>
   )
 }
@@ -100,7 +99,7 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Paramètres" subtitle={pageMeta('/parametres').subtitle} />
+      <PageHeader title="Paramètres" />
       <div className="settings">
         {driver ? (
           <>
@@ -111,49 +110,46 @@ export function SettingsPage() {
                 </Banner>
               </div>
             )}
-            <section className="card card--padded settings__me" aria-labelledby="profile-title">
+            <section className="settings__me" aria-labelledby="profile-title">
               <span className="avatar">{driver.name?.slice(0, 1).toUpperCase() ?? '?'}</span>
               <div>
-                <h2 className="card__title" id="profile-title"><UserCog size={20} strokeWidth={ICON_STROKE} aria-hidden /> Mon compte</h2>
+                <h2 className="section-title" id="profile-title">Mon compte</h2>
                 <p className="muted">{driver.email} · Badge {driver.badgeId}</p>
               </div>
-              <button type="button" className="btn btn--ghost btn--small" onClick={() => selectDriver(null)}><LogOut size={16} strokeWidth={ICON_STROKE} aria-hidden /> Se déconnecter</button>
+              <button type="button" className="btn btn--ghost btn--small" onClick={() => selectDriver(null)}>Se déconnecter</button>
             </section>
-            <section className="card card--padded" aria-labelledby="profile-edit-title">
-              <h2 className="card__title" id="profile-edit-title"><UserCog size={20} strokeWidth={ICON_STROKE} aria-hidden /> Modifier mon compte</h2>
-              <p className="muted">Mettez à jour vos informations personnelles et votre badge RFID.</p>
+            <section className="section" aria-labelledby="profile-edit-title">
+              <h2 className="section-title" id="profile-edit-title">Modifier mon compte</h2>
+              <p className="section__intro">Mettez à jour vos informations personnelles et votre badge RFID.</p>
               <ProfileForm driver={driver} />
             </section>
           </>
         ) : (
           <>
             <DemoAccounts />
-            <section className="card card--padded" aria-labelledby="signin-title">
-              <h2 className="card__title" id="signin-title"><LogIn size={20} strokeWidth={ICON_STROKE} aria-hidden /> Connexion par identifiant</h2>
-              <p className="muted">Connectez-vous avec votre adresse e-mail ou votre badge RFID.</p>
+            <section className="section" aria-labelledby="signin-title">
+              <h2 className="section-title" id="signin-title">Connexion par identifiant</h2>
+              <p className="section__intro">Connectez-vous avec votre adresse e-mail ou votre badge RFID.</p>
               <IdentifierSignIn />
             </section>
-            <section className="card card--padded" aria-labelledby="create-account-title">
-              <h2 className="card__title" id="create-account-title"><UserPlus size={20} strokeWidth={ICON_STROKE} aria-hidden /> Nouveau compte</h2>
-              <p className="muted">Votre badge RFID est attribué automatiquement et enregistré auprès des bornes.</p>
-              <div className="settings__create"><DriverForm onCreated={setCreated} /></div>
+            <section className="section" aria-labelledby="create-account-title">
+              <h2 className="section-title" id="create-account-title">Nouveau compte</h2>
+              <p className="section__intro">Votre badge RFID est attribué automatiquement et enregistré auprès des bornes.</p>
+              <DriverForm onCreated={setCreated} />
             </section>
           </>
         )}
-      
 
-        <section className="card card--padded" aria-labelledby="tariff-config-title">
-          <h2 className="card__title" id="tariff-config-title">
-            <Clock size={20} strokeWidth={ICON_STROKE} aria-hidden /> Grille horaire de tarification
-          </h2>
-          <p className="muted">
+        <section className="section" aria-labelledby="tariff-config-title">
+          <h2 className="section-title" id="tariff-config-title">Grille horaire de tarification</h2>
+          <p className="section__intro">
             La facturation distingue automatiquement la période en heure locale (Africa/Tunis) et applique les frais d’occupation après 15 minutes gratuites.
           </p>
           <dl className="facts">
             <div>
               <dt>Période actuelle</dt>
               <dd>
-                <Pill tone={period.isPeak ? 'warning' : 'success'} small>
+                <Pill tone="neutral">
                   {period.code} · {period.label}
                 </Pill>
               </dd>
@@ -173,30 +169,27 @@ export function SettingsPage() {
           </dl>
         </section>
 
-        <section className="card card--padded" aria-labelledby="shortcuts-title">
-          <h2 className="card__title" id="shortcuts-title">
-            <Activity size={20} strokeWidth={ICON_STROKE} aria-hidden /> Accès rapides
-          </h2>
+        <section className="section" aria-labelledby="shortcuts-title">
+          <h2 className="section-title" id="shortcuts-title">Accès rapides</h2>
           <ul className="settings__links">
             <li>
               <Link to="/carte" className="settings__link">
-                <Zap size={18} strokeWidth={ICON_STROKE} aria-hidden /> Tableau de bord des stations
+                Tableau de bord des stations
                 <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
               </Link>
             </li>
             <li>
               <Link to="/reservations" className="settings__link">
-                <CalendarDays size={18} strokeWidth={ICON_STROKE} aria-hidden /> Réservations
+                Réservations
                 <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
               </Link>
             </li>
             <li>
               <Link to="/historique" className="settings__link">
-                <History size={18} strokeWidth={ICON_STROKE} aria-hidden /> Historique et factures
+                Historique et factures
                 <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
               </Link>
             </li>
-          
           </ul>
         </section>
       </div>

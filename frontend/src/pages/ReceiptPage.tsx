@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Check, FileText, RotateCw } from 'lucide-react'
+import { Check, RotateCw } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { voltpark, type Invoice } from '../api/voltpark'
-import { Leaf } from '../components/Illustrations'
 import { SimulationChip } from '../components/LiveSessionPanel'
 import { StatusPill } from '../components/StatusPill'
-import { Banner, CardSkeleton, ErrorBanner, ICON_STROKE } from '../components/ui'
+import { Banner, BlockSkeleton, ErrorBanner, ICON_STROKE, Qty } from '../components/ui'
 import { chargerLabel, formatDateTime, formatDuration, formatKwhMetered, formatMoney, shortName } from '../lib/format'
 import { chargeSeconds, isSimulated } from '../lib/stats'
 import { INVOICE_STYLES } from '../lib/status'
@@ -54,21 +53,19 @@ export function ReceiptPage() {
   const amount = (value?: number) => (pending ? '—' : formatMoney(value, currency))
 
   if (session.error) return <ErrorBanner error={session.error} title="Session introuvable" />
-  if (!s) return <CardSkeleton lines={6} />
+  if (!s) return <BlockSkeleton lines={6} />
 
   return (
     <div className="receipt-page">
       <article className="card receipt" aria-labelledby="receipt-title">
-        <Leaf className="receipt__leaf receipt__leaf--left" />
-        <Leaf className="receipt__leaf receipt__leaf--right" />
-        <span className="receipt__check" aria-hidden>
-          <Check size={36} strokeWidth={3} />
-        </span>
-        <h2 id="receipt-title">Charge terminée !</h2>
-        <p className="receipt__thanks">Merci d’avoir utilisé VoltPark</p>
-        <p className="receipt__where">
-          {station ? shortName(station.name) : '—'} · {chargerLabel(s.chargerId)} · {formatDateTime(s.stoppedAt ?? s.startedAt)}
-        </p>
+        <header className="receipt__header">
+          <h2 id="receipt-title">
+            <Check size={24} strokeWidth={2.5} className="tone-success" aria-hidden /> Charge terminée !
+          </h2>
+          <p className="muted">
+            {station ? shortName(station.name) : '—'} · {chargerLabel(s.chargerId)} · {formatDateTime(s.stoppedAt ?? s.startedAt)}
+          </p>
+        </header>
 
         {pending && (
           <Banner
@@ -86,10 +83,12 @@ export function ReceiptPage() {
         )}
         <ErrorBanner error={error} title="Le recalcul a échoué" />
 
-        <dl className="receipt__lines">
+        <dl className="facts receipt__lines">
           <div>
             <dt>Énergie</dt>
-            <dd>{formatKwhMetered(invoice?.totalEnergyKwh ?? s.totalEnergyKwh)} kWh</dd>
+            <dd>
+              <Qty>{`${formatKwhMetered(invoice?.totalEnergyKwh ?? s.totalEnergyKwh)} kWh`}</Qty>
+            </dd>
           </div>
           <div>
             <dt>
@@ -102,41 +101,51 @@ export function ReceiptPage() {
               HP ({formatKwhMetered(invoice?.peakKwh)} kWh)
               {station?.peakPricePerKwh != null && <span className="receipt__price">× {formatMoney(station.peakPricePerKwh)}/kWh</span>}
             </dt>
-            <dd>{amount(invoice?.peakEnergyCost)}</dd>
+            <dd>
+              <Qty>{amount(invoice?.peakEnergyCost)}</Qty>
+            </dd>
           </div>
           <div>
             <dt>
               HC ({formatKwhMetered(invoice?.offPeakKwh)} kWh)
               {station?.offPeakPricePerKwh != null && <span className="receipt__price">× {formatMoney(station.offPeakPricePerKwh)}/kWh</span>}
             </dt>
-            <dd>{amount(invoice?.offPeakEnergyCost)}</dd>
+            <dd>
+              <Qty>{amount(invoice?.offPeakEnergyCost)}</Qty>
+            </dd>
           </div>
           <div>
             <dt>
               Frais d’occupation
               <span className="receipt__price">{invoice?.idleDurationMinutes ?? 0} min, gratuits les 15 premières</span>
             </dt>
-            <dd>{amount(invoice?.idleFee)}</dd>
+            <dd>
+              <Qty>{amount(invoice?.idleFee)}</Qty>
+            </dd>
           </div>
+          {invoice && (
+            <div>
+              <dt>Facture</dt>
+              <dd>
+                <StatusPill style={receiptStyle(invoice)} />
+              </dd>
+            </div>
+          )}
           <div className="receipt__total">
             <dt>Total</dt>
-            <dd>{invoice ? amount(invoice.totalAmount) : '—'}</dd>
+            <dd>
+              <Qty>{invoice ? amount(invoice.totalAmount) : '—'}</Qty>
+            </dd>
           </div>
         </dl>
 
-        {invoice && (
-          <div className="receipt__status">
-            <StatusPill style={receiptStyle(invoice)} />
-          </div>
-        )}
-
         <div className="receipt__actions">
           {invoice?.id != null && (
-            <Link to={`/factures/${invoice.id}`} className="btn btn--primary btn--block">
-              <FileText size={16} strokeWidth={ICON_STROKE} aria-hidden /> Voir la facture
+            <Link to={`/factures/${invoice.id}`} className="btn btn--primary">
+              Voir la facture
             </Link>
           )}
-          <Link to="/carte" className="btn btn--outline btn--block">
+          <Link to="/carte" className="btn btn--ghost">
             Retour à la carte
           </Link>
         </div>
