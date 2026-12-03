@@ -30,6 +30,7 @@ const withDriver = (base: string, driverId?: number) =>
 export const voltpark = {
   drivers: () => apiRequest<Driver[]>('/drivers'),
   createDriver: (body: DriverRequest) => apiRequest<Driver>('/drivers', { method: 'POST', body }),
+  updateDriver: (id: number, body: DriverRequest) => apiRequest<Driver>(`/drivers/${id}`, { method: 'PATCH', body }),
 
   stations: (signal?: AbortSignal) => apiRequest<Station[]>('/stations', { signal }),
   chargerLiveStatus: (id: string) => apiRequest<ChargerLiveStatus>(`/chargers/${encodeURIComponent(id)}/live-status`),

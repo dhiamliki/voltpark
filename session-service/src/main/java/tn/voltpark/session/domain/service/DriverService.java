@@ -41,6 +41,23 @@ public class DriverService {
         return toResponse(driver);
     }
 
+    @Transactional
+    public DriverResponse updateDriver(Long id, DriverRequest request) {
+        Driver driver = driverRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Conducteur", id));
+        if (!driver.getEmail().equals(request.email()) && driverRepository.existsByEmail(request.email())) {
+            throw new ResourceConflictException("Un conducteur avec cet email existe déjà: " + request.email());
+        }
+        if (!driver.getBadgeId().equals(request.badgeId()) && driverRepository.existsByBadgeId(request.badgeId())) {
+            throw new ResourceConflictException("Ce badge RFID est déjà utilisé: " + request.badgeId());
+        }
+        driver.setName(request.name());
+        driver.setEmail(request.email());
+        driver.setBadgeId(request.badgeId());
+        driver.setPhoneNumber(request.phoneNumber());
+        return toResponse(driver);
+    }
+
     @Transactional(readOnly = true)
     public List<DriverResponse> getAllDrivers() {
         return driverRepository.findAll().stream().map(this::toResponse).toList();

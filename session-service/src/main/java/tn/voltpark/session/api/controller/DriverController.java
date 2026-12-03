@@ -36,6 +36,11 @@ public class DriverController {
         return driverService.getDriver(id);
     }
 
+    @PatchMapping("/{id}")
+    public DriverResponse updateDriver(@PathVariable Long id, @Valid @RequestBody DriverRequest request) {
+        return driverService.updateDriver(id, request);
+    }
+
     @GetMapping
     public List<DriverResponse> getAllDrivers() {
         return driverService.getAllDrivers();

@@ -17,6 +17,7 @@ interface DriverState {
   error: ApiError | null
   selectDriver: (id: number | null) => void
   createDriver: (request: DriverRequest) => Promise<Driver>
+  updateDriver: (id: number, request: DriverRequest) => Promise<Driver>
   reload: () => void
 }
 
@@ -78,6 +79,12 @@ export function DriverProvider({ children }: { children: ReactNode }) {
     [selectDriver],
   )
 
+  const updateDriver = useCallback(async (id: number, request: DriverRequest) => {
+    const updated = await voltpark.updateDriver(id, request)
+    setDrivers((list) => list.map((item) => (item.id === id ? updated : item)))
+    return updated
+  }, [])
+
   const resolvedDriver = useMemo(() => {
     if (driverId != null) {
       const found = drivers.find((d) => d.id === driverId)
@@ -95,12 +102,13 @@ export function DriverProvider({ children }: { children: ReactNode }) {
       error,
       selectDriver,
       createDriver,
+      updateDriver,
       reload: () => {
         setLoading(true)
         setVersion((v) => v + 1)
       },
     }),
-    [drivers, resolvedDriver, driverId, loading, error, selectDriver, createDriver],
+    [drivers, resolvedDriver, driverId, loading, error, selectDriver, createDriver, updateDriver],
   )
 
   return <DriverContext.Provider value={value}>{children}</DriverContext.Provider>

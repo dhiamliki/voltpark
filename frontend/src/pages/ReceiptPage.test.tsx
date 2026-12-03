@@ -74,7 +74,7 @@ describe('Charge terminée', () => {
     expect(screen.getByText('02:00:00')).toBeInTheDocument()
     expect(screen.getByText('Émise')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Voir la facture/ })).toHaveAttribute('href', '/factures/31')
-    expect(screen.getByRole('link', { name: 'Retour à la carte' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Retour à la carte' })).toHaveAttribute('href', '/carte')
   })
 
   it('an invoice waiting for energy shows the pending status and no amounts', async () => {

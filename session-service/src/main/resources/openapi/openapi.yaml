@@ -97,6 +97,35 @@ paths:
                 $ref: '#/components/schemas/DriverResponse'
         '404':
           $ref: '#/components/responses/ProblemDetail404'
+    patch:
+      tags: [Drivers]
+      summary: Met a jour un conducteur
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DriverRequest'
+      responses:
+        '200':
+          description: Conducteur mis a jour
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverResponse'
+        '400':
+          $ref: '#/components/responses/ProblemDetail400'
+        '404':
+          $ref: '#/components/responses/ProblemDetail404'
+        '409':
+          description: Email ou badge deja utilise
 
   /stations:
     get:

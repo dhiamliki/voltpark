@@ -37,7 +37,7 @@ describe('Ma charge', () => {
     mockApi()
     renderPage()
     expect(await screen.findByText('Aucune charge en cours')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Trouver une borne/ })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: /Trouver une borne/ })).toHaveAttribute('href', '/carte')
   })
 
   it('PENDING_START shows retry and cancel', async () => {

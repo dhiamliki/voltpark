@@ -59,15 +59,14 @@ describe('parcours', () => {
     expect(screen.queryByRole('button', { name: 'Réserver' })).not.toBeInTheDocument()
   })
 
-  it('creating an account from the landing page creates a driver and opens the app', async () => {
+  it('creating an account from settings selects the new driver', async () => {
     const fetchMock = mockApi((url, method, body) =>
       method === 'POST' && url.endsWith('/drivers')
         ? json({ id: 9, ...(body as Record<string, unknown>) }, 201)
         : undefined,
     )
-    renderApp('/accueil')
+    renderApp('/parametres')
 
-    await userEvent.click(screen.getByRole('button', { name: /Créer un compte/ }))
     await userEvent.type(screen.getByLabelText('Nom'), 'Sami Ben Ali')
     await userEvent.type(screen.getByLabelText('Email'), 'sami@voltpark.tn')
     await userEvent.type(screen.getByLabelText('Badge RFID'), 'VP-999')

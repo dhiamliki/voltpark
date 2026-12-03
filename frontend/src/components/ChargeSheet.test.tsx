@@ -82,7 +82,7 @@ describe('ChargeSheet (Charger maintenant)', () => {
     expect(onChooseAnother).toHaveBeenCalled()
   })
 
-  it('a refused badge proposes to change account', async () => {
+  it('a refused badge links to settings to change the badge', async () => {
     mockApi((url, method) =>
       method === 'POST' && url.endsWith('/sessions')
         ? json({ type: 'https://voltpark.tn/errors/charger-fault', status: 403, detail: 'Badge refusé', errorCode: 'BADGE_REFUSED' }, 403)
@@ -94,7 +94,7 @@ describe('ChargeSheet (Charger maintenant)', () => {
     await userEvent.click(screen.getByRole('button', { name: /Démarrer la charge/ }))
 
     expect(await screen.findByText('Badge refusé')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Changer de compte' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Changer de badge dans Paramètres' })).toHaveAttribute('href', '/parametres')
   })
 
   it('PENDING_START stays in the sheet with Réessayer', async () => {
