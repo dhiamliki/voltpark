@@ -94,6 +94,28 @@
           </xs:sequence>
         </xs:complexType>
       </xs:element>
+      <!-- RegisterCharger : session-service declare, modifie ou retire une borne. Idempotent. Un champ absent
+         n'est pas modifie. active=true : borne disponible, active=false : hors service ou supprimee ;
+         refuse (CHARGER_OCCUPIED) pendant une transaction. -->
+      <xs:element name="RegisterChargerRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="chargerId" type="xs:string"/>
+            <xs:element minOccurs="0" name="stationId" type="xs:string"/>
+            <xs:element minOccurs="0" name="maxPowerKw" type="xs:double"/>
+            <xs:element minOccurs="0" name="connectorType" type="xs:string"/>
+            <xs:element minOccurs="0" name="active" type="xs:boolean"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="RegisterChargerResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="chargerId" type="xs:string"/>
+            <xs:element name="status" type="tns:ChargerStatus"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
       <!-- Details des SOAP Faults.
          Les noms finissent par "Detail" et non par "Fault" : DefaultWsdl11Definition cree un message
          WSDL (et une operation) pour chaque element finissant par Request, Response ou Fault.
@@ -114,6 +136,15 @@
             <xs:element name="message" type="xs:string"/>
             <xs:element name="chargerId" type="xs:string"/>
             <xs:element minOccurs="0" name="currentTransactionId" type="xs:int"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="ChargerOutOfServiceDetail">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="errorCode" type="xs:string"/>
+            <xs:element name="message" type="xs:string"/>
+            <xs:element name="chargerId" type="xs:string"/>
           </xs:sequence>
         </xs:complexType>
       </xs:element>
@@ -172,6 +203,14 @@
     <wsdl:part element="tns:RegisterBadgeResponse" name="RegisterBadgeResponse">
     </wsdl:part>
   </wsdl:message>
+  <wsdl:message name="RegisterChargerRequest">
+    <wsdl:part element="tns:RegisterChargerRequest" name="RegisterChargerRequest">
+    </wsdl:part>
+  </wsdl:message>
+  <wsdl:message name="RegisterChargerResponse">
+    <wsdl:part element="tns:RegisterChargerResponse" name="RegisterChargerResponse">
+    </wsdl:part>
+  </wsdl:message>
   <wsdl:portType name="ChargerPort">
     <wsdl:operation name="RemoteStartTransaction">
       <wsdl:input message="tns:RemoteStartTransactionRequest" name="RemoteStartTransactionRequest">
@@ -195,6 +234,12 @@
       <wsdl:input message="tns:RegisterBadgeRequest" name="RegisterBadgeRequest">
     </wsdl:input>
       <wsdl:output message="tns:RegisterBadgeResponse" name="RegisterBadgeResponse">
+    </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="RegisterCharger">
+      <wsdl:input message="tns:RegisterChargerRequest" name="RegisterChargerRequest">
+    </wsdl:input>
+      <wsdl:output message="tns:RegisterChargerResponse" name="RegisterChargerResponse">
     </wsdl:output>
     </wsdl:operation>
   </wsdl:portType>
@@ -233,6 +278,15 @@
         <soap:body use="literal"/>
       </wsdl:input>
       <wsdl:output name="RegisterBadgeResponse">
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="RegisterCharger">
+      <soap:operation soapAction=""/>
+      <wsdl:input name="RegisterChargerRequest">
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output name="RegisterChargerResponse">
         <soap:body use="literal"/>
       </wsdl:output>
     </wsdl:operation>

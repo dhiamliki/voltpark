@@ -32,6 +32,11 @@ public class ChargerStation {
     // puissance maximale de la borne (kW), transmise au simulateur
     private Double maxPowerKw;
 
+    // station (session-service) et connecteur de la borne, null pour les bornes du fichier partage
+    private String stationId;
+
+    private String connectorType;
+
     private Instant updatedAt;
 
     public ChargerStation() {
@@ -55,6 +60,22 @@ public class ChargerStation {
 
     public void setMaxPowerKw(Double maxPowerKw) {
         this.maxPowerKw = maxPowerKw;
+    }
+
+    public String getStationId() {
+        return stationId;
+    }
+
+    public void setStationId(String stationId) {
+        this.stationId = stationId;
+    }
+
+    public String getConnectorType() {
+        return connectorType;
+    }
+
+    public void setConnectorType(String connectorType) {
+        this.connectorType = connectorType;
     }
 
     public Long getId() {

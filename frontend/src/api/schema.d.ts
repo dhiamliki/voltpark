@@ -523,7 +523,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** Enregistre une borne dans une station */
+        /**
+         * Enregistre une borne dans une station
+         * @description La borne est aussi declaree a la passerelle SOAP (RegisterCharger), sinon elle ne pourrait pas charger. Passerelle injoignable : 502, la borne n'est pas creee.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -551,6 +554,15 @@ export interface paths {
                 404: components["responses"]["ProblemDetail404"];
                 /** @description Une borne avec cet identifiant existe deja */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                /** @description Passerelle SOAP injoignable, rien n'est modifie */
+                502: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -631,6 +643,15 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetail"];
                     };
                 };
+                /** @description Passerelle SOAP injoignable, rien n'est modifie */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
             };
         };
         options?: never;
@@ -667,6 +688,15 @@ export interface paths {
                 404: components["responses"]["ProblemDetail404"];
                 /** @description Changement de statut pendant une session */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                /** @description Passerelle SOAP injoignable, rien n'est modifie */
+                502: {
                     headers: {
                         [name: string]: unknown;
                     };

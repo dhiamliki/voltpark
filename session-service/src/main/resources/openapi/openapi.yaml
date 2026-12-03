@@ -375,6 +375,9 @@ paths:
     post:
       tags: [Chargers]
       summary: Enregistre une borne dans une station
+      description: >
+        La borne est aussi declaree a la passerelle SOAP (RegisterCharger), sinon elle ne pourrait pas
+        charger. Passerelle injoignable : 502, la borne n'est pas creee.
       requestBody:
         required: true
         content:
@@ -397,6 +400,12 @@ paths:
           $ref: '#/components/responses/ProblemDetail404'
         '409':
           description: Une borne avec cet identifiant existe deja
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '502':
+          description: Passerelle SOAP injoignable, rien n'est modifie
           content:
             application/problem+json:
               schema:
@@ -456,6 +465,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+        '502':
+          description: Passerelle SOAP injoignable, rien n'est modifie
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
     delete:
       tags: [Chargers]
       summary: Supprime une borne
@@ -474,6 +489,12 @@ paths:
           $ref: '#/components/responses/ProblemDetail404'
         '409':
           description: Session en cours ou reservation a venir
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '502':
+          description: Passerelle SOAP injoignable, rien n'est modifie
           content:
             application/problem+json:
               schema:

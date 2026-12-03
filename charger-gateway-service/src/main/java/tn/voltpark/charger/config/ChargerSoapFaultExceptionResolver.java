@@ -11,10 +11,12 @@ import org.springframework.ws.soap.server.endpoint.SoapFaultDefinition;
 import tn.voltpark.charger.service.BadgeRefusedException;
 import tn.voltpark.charger.service.ChargerNotFoundException;
 import tn.voltpark.charger.service.ChargerOccupiedException;
+import tn.voltpark.charger.service.ChargerOutOfServiceException;
 import tn.voltpark.charger.service.InvalidTransactionException;
 import tn.voltpark.charger.ws.BadgeRefusedDetail;
 import tn.voltpark.charger.ws.ChargerNotFoundDetail;
 import tn.voltpark.charger.ws.ChargerOccupiedDetail;
+import tn.voltpark.charger.ws.ChargerOutOfServiceDetail;
 import tn.voltpark.charger.ws.InvalidTransactionDetail;
 import tn.voltpark.charger.ws.ObjectFactory;
 
@@ -29,6 +31,7 @@ public class ChargerSoapFaultExceptionResolver extends AbstractSoapFaultDefiniti
             this.jaxbContext = JAXBContext.newInstance(
                     ChargerNotFoundDetail.class,
                     ChargerOccupiedDetail.class,
+                    ChargerOutOfServiceDetail.class,
                     BadgeRefusedDetail.class,
                     InvalidTransactionDetail.class
             );
@@ -40,6 +43,7 @@ public class ChargerSoapFaultExceptionResolver extends AbstractSoapFaultDefiniti
     @Override
     protected SoapFaultDefinition getFaultDefinition(Object endpoint, Exception ex) {
         if (ex instanceof ChargerNotFoundException || ex instanceof ChargerOccupiedException
+                || ex instanceof ChargerOutOfServiceException
                 || ex instanceof BadgeRefusedException || ex instanceof InvalidTransactionException) {
             SoapFaultDefinition faultDefinition = new SoapFaultDefinition();
             faultDefinition.setFaultCode(SoapFaultDefinition.CLIENT);
@@ -66,6 +70,12 @@ public class ChargerSoapFaultExceptionResolver extends AbstractSoapFaultDefiniti
                 faultObj.setMessage(occupied.getMessage());
                 faultObj.setChargerId(occupied.getChargerId());
                 faultObj.setCurrentTransactionId(occupied.getCurrentTransactionId());
+                marshaller.marshal(faultObj, detail.getResult());
+            } else if (ex instanceof ChargerOutOfServiceException outOfService) {
+                ChargerOutOfServiceDetail faultObj = objectFactory.createChargerOutOfServiceDetail();
+                faultObj.setErrorCode("CHARGER_OUT_OF_SERVICE");
+                faultObj.setMessage(outOfService.getMessage());
+                faultObj.setChargerId(outOfService.getChargerId());
                 marshaller.marshal(faultObj, detail.getResult());
             } else if (ex instanceof BadgeRefusedException badgeRefused) {
                 BadgeRefusedDetail faultObj = objectFactory.createBadgeRefusedDetail();

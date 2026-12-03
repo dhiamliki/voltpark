@@ -53,7 +53,10 @@ public class ChargerGatewayService {
         ChargerStation charger = chargerRepository.findByChargerId(request.getChargerId())
                 .orElseThrow(() -> new ChargerNotFoundException(request.getChargerId()));
 
-        // 3. Verification si borne libre
+        // 3. Verification si borne en service et libre
+        if (charger.getStatus() == ChargerStatus.FAULTED || charger.getStatus() == ChargerStatus.UNAVAILABLE) {
+            throw new ChargerOutOfServiceException(charger.getChargerId());
+        }
         if (charger.getStatus() == ChargerStatus.OCCUPIED || charger.getStatus() == ChargerStatus.CHARGING) {
             throw new ChargerOccupiedException(charger.getChargerId(), charger.getCurrentTransactionId());
         }
@@ -131,6 +134,41 @@ public class ChargerGatewayService {
         RegisterBadgeResponse response = new RegisterBadgeResponse();
         response.setIdTag(badge.getIdTag());
         response.setActive(badge.isActive());
+        return response;
+    }
+
+    /**
+     * Cree ou met a jour une borne (session-service est proprietaire des bornes). Idempotent.
+     * Les champs absents ne sont pas modifies ; active ne change pas pendant une transaction.
+     * Une borne supprimee reste en base (active=false) : ses anciennes transactions y font reference.
+     */
+    @Transactional
+    public RegisterChargerResponse registerCharger(RegisterChargerRequest request) {
+        ChargerStation charger = chargerRepository.findByChargerId(request.getChargerId())
+                .orElseGet(() -> new ChargerStation(request.getChargerId(), ChargerStatus.AVAILABLE));
+        if (request.isActive() != null) {
+            if (charger.getCurrentTransactionId() != null) {
+                throw new ChargerOccupiedException(charger.getChargerId(), charger.getCurrentTransactionId());
+            }
+            charger.setStatus(request.isActive() ? ChargerStatus.AVAILABLE : ChargerStatus.UNAVAILABLE);
+        }
+        if (request.getStationId() != null) {
+            charger.setStationId(request.getStationId());
+        }
+        if (request.getMaxPowerKw() != null) {
+            charger.setMaxPowerKw(request.getMaxPowerKw());
+        }
+        if (request.getConnectorType() != null) {
+            charger.setConnectorType(request.getConnectorType());
+        }
+        charger.setUpdatedAt(Instant.now());
+        chargerRepository.save(charger);
+        log.info("SOAP RegisterCharger: chargerId={}, active={}, status={}",
+                charger.getChargerId(), request.isActive(), charger.getStatus());
+
+        RegisterChargerResponse response = new RegisterChargerResponse();
+        response.setChargerId(charger.getChargerId());
+        response.setStatus(charger.getStatus());
         return response;
     }
 

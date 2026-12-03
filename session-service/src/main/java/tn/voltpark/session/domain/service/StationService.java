@@ -11,6 +11,7 @@ import tn.voltpark.session.api.dto.StationUpdateRequest;
 import tn.voltpark.session.api.error.ResourceConflictException;
 import tn.voltpark.session.api.error.ResourceInUseException;
 import tn.voltpark.session.api.error.ResourceNotFoundException;
+import tn.voltpark.session.client.soap.ChargerSoapClient;
 import tn.voltpark.session.domain.model.Charger;
 import tn.voltpark.session.domain.model.Station;
 import tn.voltpark.session.repository.ChargerRepository;
@@ -25,12 +26,14 @@ public class StationService {
     private final StationRepository stationRepository;
     private final ChargerRepository chargerRepository;
     private final UsageService usageService;
+    private final ChargerSoapClient chargerSoapClient;
 
     public StationService(StationRepository stationRepository, ChargerRepository chargerRepository,
-                          UsageService usageService) {
+                          UsageService usageService, ChargerSoapClient chargerSoapClient) {
         this.stationRepository = stationRepository;
         this.chargerRepository = chargerRepository;
         this.usageService = usageService;
+        this.chargerSoapClient = chargerSoapClient;
     }
 
     @Transactional
@@ -85,6 +88,11 @@ public class StationService {
         return stationRepository.findByDeletedFalse().stream().map(this::toStationResponse).toList();
     }
 
+    /*
+     * Creation, modification et suppression d'une borne : la passerelle SOAP est prevenue apres le flush
+     * (contraintes verifiees) et avant le commit. Si elle est injoignable (502), la transaction est annulee.
+     */
+
     @Transactional
     public ChargerResponse createCharger(ChargerRequest request) {
         if (chargerRepository.existsByIdAndDeletedFalse(request.id())) {
@@ -97,6 +105,7 @@ public class StationService {
         charger.setConnectorType(request.connectorType());
         // un identifiant supprime peut etre recree : la ligne existante est remplacee
         Charger saved = chargerRepository.saveAndFlush(charger);
+        chargerSoapClient.registerCharger(saved.getId(), station.getId(), saved.getMaxPowerKw(), saved.getConnectorType(), true);
         return toChargerResponse(saved);
     }
 
@@ -112,6 +121,8 @@ public class StationService {
         setIfPresent(request.maxPowerKw(), charger::setMaxPowerKw);
         setIfPresent(request.connectorType(), charger::setConnectorType);
         chargerRepository.flush();
+        Boolean active = request.status() == null ? null : request.status() == ChargerUpdateRequest.Availability.AVAILABLE;
+        chargerSoapClient.registerCharger(id, charger.getStation().getId(), request.maxPowerKw(), request.connectorType(), active);
         return toChargerResponse(charger);
     }
 
@@ -128,6 +139,7 @@ public class StationService {
         charger.setDeleted(true);
         charger.setStatus(Charger.ChargerStatus.UNAVAILABLE);
         chargerRepository.flush();
+        chargerSoapClient.registerCharger(id, null, null, null, false);
     }
 
     @Transactional(readOnly = true)
