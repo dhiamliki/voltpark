@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, FileText, Leaf as LeafIcon, Wallet, Zap } from 'lucide-react'
+import { pluralize } from '../lib/plural'
 import type { Invoice, Session, Station } from '../api/voltpark'
 import { Leaf } from '../components/Illustrations'
 import { RequireDriver } from '../components/sessionParts'
@@ -26,7 +27,7 @@ function MonthMetrics({ sessions, invoices }: { sessions: Session[]; invoices: I
     <MetricStrip label="Ce mois">
       <Metric icon={<Zap size={20} strokeWidth={2} fill="currentColor" />} label="kWh ce mois" value={oneDecimal.format(month.energyKwh)} />
       <Metric icon={<Wallet size={20} strokeWidth={ICON_STROKE} />} label="ce mois" value={formatMoney(month.spent).replace(' DT', '')} unit="DT" />
-      <Metric icon={<CalendarDays size={20} strokeWidth={ICON_STROKE} />} label={`session${month.sessions > 1 ? 's' : ''} ce mois`} value={month.sessions} />
+      <Metric icon={<CalendarDays size={20} strokeWidth={ICON_STROKE} />} label={`${pluralize(month.sessions, 'session')} ce mois`} value={month.sessions} />
       <Metric icon={<LeafIcon size={20} strokeWidth={ICON_STROKE} />} label="CO₂ évité (estimation)" value={oneDecimal.format(month.co2Kg)} unit="kg" />
     </MetricStrip>
   )

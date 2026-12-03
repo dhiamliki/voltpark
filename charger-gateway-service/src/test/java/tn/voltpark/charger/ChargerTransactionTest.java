@@ -153,7 +153,7 @@ class ChargerTransactionTest {
         while (matcher.find()) {
             operations.add(matcher.group(1));
         }
-        assertThat(operations).containsExactly("GetChargerStatus", "RegisterBadge", "RemoteStartTransaction", "RemoteStopTransaction");
+        assertThat(operations).containsExactly("GetChargerStatus", "RegisterBadge", "RegisterCharger", "RemoteStartTransaction", "RemoteStopTransaction");
         // les details de faute restent decrits dans le schema du WSDL
         assertThat(xml.toString()).contains("BadgeRefusedDetail", "ChargerNotFoundDetail",
                 "ChargerOccupiedDetail", "InvalidTransactionDetail");

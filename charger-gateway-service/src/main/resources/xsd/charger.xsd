@@ -106,6 +106,30 @@
         </xs:complexType>
     </xs:element>
 
+    <!-- RegisterCharger : session-service declare, modifie ou retire une borne. Idempotent. Un champ absent
+         n'est pas modifie. active=true : borne disponible, active=false : hors service ou supprimee ;
+         refuse (CHARGER_OCCUPIED) pendant une transaction. -->
+    <xs:element name="RegisterChargerRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="chargerId" type="xs:string"/>
+                <xs:element name="stationId" type="xs:string" minOccurs="0"/>
+                <xs:element name="maxPowerKw" type="xs:double" minOccurs="0"/>
+                <xs:element name="connectorType" type="xs:string" minOccurs="0"/>
+                <xs:element name="active" type="xs:boolean" minOccurs="0"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="RegisterChargerResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="chargerId" type="xs:string"/>
+                <xs:element name="status" type="tns:ChargerStatus"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
     <!-- Details des SOAP Faults.
          Les noms finissent par "Detail" et non par "Fault" : DefaultWsdl11Definition cree un message
          WSDL (et une operation) pour chaque element finissant par Request, Response ou Fault.
@@ -127,6 +151,16 @@
                 <xs:element name="message" type="xs:string"/>
                 <xs:element name="chargerId" type="xs:string"/>
                 <xs:element name="currentTransactionId" type="xs:int" minOccurs="0"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="ChargerOutOfServiceDetail">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="errorCode" type="xs:string"/>
+                <xs:element name="message" type="xs:string"/>
+                <xs:element name="chargerId" type="xs:string"/>
             </xs:sequence>
         </xs:complexType>
     </xs:element>

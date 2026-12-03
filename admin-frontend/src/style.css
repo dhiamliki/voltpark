@@ -176,6 +176,8 @@ a { color: inherit; text-decoration: none; }
 .modal-card > .muted { margin: 6px 0 20px; font-size: 11px; }
 .modal-card label { display: grid; gap: 6px; margin-top: 13px; color: #45564c; font-size: 10px; font-weight: 700; }
 .modal-card label input { height: 39px; padding: 0 11px; color: #25372d; background: #fcfdfc; border: 1px solid #e1e9e4; border-radius: 7px; outline: 0; font-size: 11px; }
+.modal-card { max-height: calc(100vh - 36px); overflow-y: auto; }
+.modal-card label select { height: 39px; padding: 0 9px; color: #25372d; background: #fcfdfc; border: 1px solid #e1e9e4; border-radius: 7px; font-size: 11px; }
 .modal-card label input:focus { border-color: #71bb94; box-shadow: 0 0 0 3px rgb(57 170 111 / 10%); }
 .optional-label { display: inline; color: #96a19b; font-weight: 400; }
 .tag-preview { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 10px; color: #26734f; background: #f0f8f3; border: 1px dashed #cfe7d8; border-radius: 8px; font-size: 10px; }

@@ -126,6 +126,42 @@ public class ChargerSoapClient {
                 "Passerelle des bornes injoignable : le badge n'a pas pu être enregistré, le conducteur n'est pas créé", t);
     }
 
+    /**
+     * Declare une borne a la passerelle SOAP : creation, modification, ou retrait (active=false).
+     * Un parametre null n'est pas modifie. Idempotent : les nouveaux essais sont sans risque.
+     * Passerelle injoignable : ChargerCommunicationException (502).
+     */
+    @Retry(name = "chargerGateway", fallbackMethod = "fallbackRegisterCharger")
+    @CircuitBreaker(name = "chargerGateway")
+    public void registerCharger(String chargerId, Long stationId, Double maxPowerKw, String connectorType, Boolean active) {
+        log.info("Sending SOAP RegisterCharger: chargerId={}, active={}", chargerId, active);
+        RegisterChargerRequest request = new RegisterChargerRequest();
+        request.setChargerId(chargerId);
+        request.setStationId(stationId != null ? stationId.toString() : null);
+        request.setMaxPowerKw(maxPowerKw);
+        request.setConnectorType(connectorType);
+        request.setActive(active);
+        try {
+            webServiceTemplate.marshalSendAndReceive(request);
+        } catch (SoapFaultClientException e) {
+            ChargerFaultException business = ChargerFaultMapper.toBusinessException(e);
+            if (business == null) {
+                throw e; // faute Server : panne de la passerelle
+            }
+            throw business;
+        }
+    }
+
+    public void fallbackRegisterCharger(String chargerId, Long stationId, Double maxPowerKw, String connectorType,
+                                        Boolean active, Throwable t) {
+        if (t instanceof ChargerFaultException business) {
+            throw business;
+        }
+        log.warn("SOAP RegisterCharger failed for charger {}: {}", chargerId, t.getMessage());
+        throw new ChargerCommunicationException(
+                "Passerelle des bornes injoignable : l'opération sur la borne " + chargerId + " est annulée", t);
+    }
+
     public boolean remoteStopTransaction(String chargerId, int transactionId) {
         log.info("Sending SOAP RemoteStopTransaction: chargerId={}, txId={}", chargerId, transactionId);
         try {

@@ -24,6 +24,8 @@ import org.springframework.xml.transform.StringSource;
 import tn.voltpark.session.api.error.ChargerFaultException;
 import tn.voltpark.session.client.soap.model.RegisterBadgeRequest;
 import tn.voltpark.session.client.soap.model.RegisterBadgeResponse;
+import tn.voltpark.session.client.soap.model.RegisterChargerRequest;
+import tn.voltpark.session.client.soap.model.RegisterChargerResponse;
 import tn.voltpark.session.client.soap.model.RemoteStartStopStatus;
 import tn.voltpark.session.client.soap.model.RemoteStartTransactionResponse;
 import tn.voltpark.session.domain.model.Charger;
@@ -247,6 +249,50 @@ class ChargerSoapResilienceTest {
         // enregistrement idempotent : il est reessaye (2 essais dans le profil de test), puis annule
         verify(webServiceTemplate, times(2)).marshalSendAndReceive(any());
         assertThat(driverRepository.existsByEmail("not-created@voltpark.tn")).isFalse();
+    }
+
+    @Test
+    void chargerChangesAreSentToTheGateway() throws Exception {
+        RegisterChargerResponse registered = new RegisterChargerResponse();
+        when(webServiceTemplate.marshalSendAndReceive(any())).thenReturn(registered);
+
+        mvc.perform(post("/api/v1/chargers").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"CP-SOAP-1\",\"stationId\":1,\"maxPowerKw\":50,\"connectorType\":\"CCS\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(patch("/api/v1/chargers/CP-SOAP-1").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"maxPowerKw\":22}")).andExpect(status().isOk());
+        mvc.perform(patch("/api/v1/chargers/CP-SOAP-1").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"OUT_OF_SERVICE\"}")).andExpect(status().isOk());
+        mvc.perform(delete("/api/v1/chargers/CP-SOAP-1")).andExpect(status().isNoContent());
+
+        ArgumentCaptor<Object> sent = ArgumentCaptor.forClass(Object.class);
+        verify(webServiceTemplate, times(4)).marshalSendAndReceive(sent.capture());
+        assertThat(sent.getAllValues()).extracting(r -> ((RegisterChargerRequest) r).isActive())
+                .containsExactly(true, null, false, false);
+        RegisterChargerRequest created = (RegisterChargerRequest) sent.getAllValues().get(0);
+        assertThat(created.getChargerId()).isEqualTo("CP-SOAP-1");
+        assertThat(created.getStationId()).isEqualTo("1");
+        assertThat(created.getMaxPowerKw()).isEqualTo(50.0);
+        assertThat(created.getConnectorType()).isEqualTo("CCS");
+    }
+
+    @Test
+    void chargerIsNotChangedWhenTheGatewayIsDown() throws Exception {
+        when(webServiceTemplate.marshalSendAndReceive(any()))
+                .thenThrow(new WebServiceIOException("Connection refused"));
+
+        mvc.perform(post("/api/v1/chargers").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":\"CP-SOAP-2\",\"stationId\":1}")).andExpect(status().isBadGateway());
+        verify(webServiceTemplate, times(2)).marshalSendAndReceive(any());
+        circuit.reset();
+        mvc.perform(get("/api/v1/chargers/CP-SOAP-2")).andExpect(status().isNotFound());
+
+        mvc.perform(patch("/api/v1/chargers/CP-175670-1").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"OUT_OF_SERVICE\"}")).andExpect(status().isBadGateway());
+        circuit.reset();
+        mvc.perform(delete("/api/v1/chargers/CP-175670-1")).andExpect(status().isBadGateway());
+        mvc.perform(get("/api/v1/chargers/CP-175670-1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("AVAILABLE"));
     }
 
     private String readBadge(String body) {

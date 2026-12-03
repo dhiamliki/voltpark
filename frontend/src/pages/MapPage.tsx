@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, MapPinOff, SearchX, Zap } from 'lucide-react'
+import { counted } from '../lib/plural'
 import type { Charger, Station } from '../api/voltpark'
 import { ChargeSheet } from '../components/ChargeSheet'
 import { NextStep } from '../components/NextStep'
@@ -32,7 +33,7 @@ function StationList({ stations, selectedId, onSelect }: { stations: Station[]; 
               <span className="station-list__text">
                 <strong>{shortName(station.name)}</strong>
                 <span className="muted">
-                  {cityOf(station.address)} · {counts.available} disponible{counts.available > 1 ? 's' : ''} sur {counts.total}
+                  {cityOf(station.address)} · {counted(counts.available, 'disponible')} sur {counts.total}
                 </span>
               </span>
               <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
@@ -141,7 +142,7 @@ export function MapPage() {
           <FilterChips value={filter} onChange={setFilter} />
           {query && filtered.length > 0 && (
             <p className="map-page__count">
-              {filtered.length} station{filtered.length > 1 ? 's' : ''} pour « {query} »
+              {counted(filtered.length, 'station')} pour « {query} »
             </p>
           )}
         </div>

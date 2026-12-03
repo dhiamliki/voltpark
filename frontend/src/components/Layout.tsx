@@ -103,7 +103,8 @@ function TariffBadge() {
       title={`${period.label} (${period.window}, heure de Tunis)`}
     >
       <Clock size={14} strokeWidth={ICON_STROKE} aria-hidden />
-      <span>{period.code}</span>
+      <strong>{period.code}</strong>
+      <span aria-hidden>·</span>
       <span className="tariff-pill__detail">{period.label}</span>
     </span>
   )

@@ -77,6 +77,64 @@ public class ChargerSoapIntegrationTest {
         assertBadgeRefused("TAG-BLOCKED");
     }
 
+    private ResponseActions registerCharger(String chargerId, String fields) {
+        return client.sendRequest(withPayload(new StringSource("""
+                <ns2:RegisterChargerRequest xmlns:ns2="http://voltpark.tn/charger/ws">
+                    <ns2:chargerId>%s</ns2:chargerId>%s
+                </ns2:RegisterChargerRequest>
+                """.formatted(chargerId, fields))));
+    }
+
+    private ResponseActions startOn(String chargerId) {
+        return client.sendRequest(withPayload(new StringSource("""
+                <ns2:RemoteStartTransactionRequest xmlns:ns2="http://voltpark.tn/charger/ws">
+                    <ns2:chargerId>%s</ns2:chargerId>
+                    <ns2:idTag>TAG-001</ns2:idTag>
+                </ns2:RemoteStartTransactionRequest>
+                """.formatted(chargerId))));
+    }
+
+    @Test
+    public void registeredChargerCanChargeThenBeUpdatedAndRetired() {
+        startOn("CP-NEW").andExpect(clientOrSenderFault())
+                .andExpect(xpath("//ns2:errorCode", namespaces()).evaluatesTo("CHARGER_NOT_FOUND"));
+
+        String fields = "<ns2:stationId>7</ns2:stationId><ns2:maxPowerKw>50</ns2:maxPowerKw>"
+                + "<ns2:connectorType>CCS</ns2:connectorType><ns2:active>true</ns2:active>";
+        registerCharger("CP-NEW", fields).andExpect(noFault())
+                .andExpect(xpath("//ns2:status", namespaces()).evaluatesTo("AVAILABLE"));
+        // nouvel essai de session-service : idempotent
+        registerCharger("CP-NEW", fields).andExpect(noFault());
+        ChargerStation created = chargerRepository.findByChargerId("CP-NEW").orElseThrow();
+        assertThat(created.getStationId()).isEqualTo("7");
+        assertThat(created.getMaxPowerKw()).isEqualTo(50.0);
+        assertThat(created.getConnectorType()).isEqualTo("CCS");
+
+        // modification partielle : le reste ne change pas
+        registerCharger("CP-NEW", "<ns2:maxPowerKw>22</ns2:maxPowerKw>").andExpect(noFault());
+        ChargerStation updated = chargerRepository.findByChargerId("CP-NEW").orElseThrow();
+        assertThat(updated.getMaxPowerKw()).isEqualTo(22.0);
+        assertThat(updated.getConnectorType()).isEqualTo("CCS");
+
+        registerCharger("CP-NEW", "<ns2:active>false</ns2:active>").andExpect(noFault())
+                .andExpect(xpath("//ns2:status", namespaces()).evaluatesTo("UNAVAILABLE"));
+        startOn("CP-NEW").andExpect(clientOrSenderFault())
+                .andExpect(xpath("//ns2:ChargerOutOfServiceDetail/ns2:errorCode", namespaces()).evaluatesTo("CHARGER_OUT_OF_SERVICE"));
+
+        registerCharger("CP-NEW", "<ns2:active>true</ns2:active>").andExpect(noFault());
+        startOn("CP-NEW").andExpect(noFault());
+    }
+
+    @Test
+    public void chargerStatusCannotChangeDuringATransaction() {
+        startOn("CP-460375-1").andExpect(noFault());
+
+        registerCharger("CP-460375-1", "<ns2:active>false</ns2:active>").andExpect(clientOrSenderFault())
+                .andExpect(xpath("//ns2:errorCode", namespaces()).evaluatesTo("CHARGER_OCCUPIED"));
+        registerCharger("CP-460375-1", "<ns2:maxPowerKw>30</ns2:maxPowerKw>").andExpect(noFault())
+                .andExpect(xpath("//ns2:status", namespaces()).evaluatesTo("CHARGING"));
+    }
+
     @Test
     public void demoBadgesAreSeededWithSamiRevoked() {
         badgeRepository.deleteAll();

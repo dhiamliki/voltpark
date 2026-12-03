@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { StatCard } from '../components/StatCard'
+import { pluralize } from '../utils/plural'
 import { useAdminOverview } from '../hooks/useAdminOverview'
 import { formatDate, formatMoney, stationLabel } from '../utils/format'
 
 export function DashboardPage() {
   const { data, error, loading, reload } = useAdminOverview()
+  const available = (data?.stations ?? []).flatMap((s) => s.chargers).filter((c) => c.status === 'AVAILABLE').length
 
   return (
     <section>
@@ -21,9 +23,9 @@ export function DashboardPage() {
       {data && !loading && (
         <>
           <div className="stats-grid">
-            <StatCard label="Conducteurs" value={String(data.metrics.driverCount)} detail="Comptes enregistrés" icon={UsersRound} tone="green" />
-            <StatCard label="Stations" value={String(data.metrics.stationCount)} detail="Stations dans le réseau" icon={Building2} tone="blue" />
-            <StatCard label="Sessions" value={String(data.metrics.sessionCount)} detail="Sessions enregistrées" icon={Zap} tone="amber" />
+            <StatCard label={pluralize(data.metrics.driverCount, 'Conducteur')} value={String(data.metrics.driverCount)} detail={pluralize(data.metrics.driverCount, 'Compte enregistré')} icon={UsersRound} tone="green" />
+            <StatCard label={pluralize(data.metrics.stationCount, 'Station')} value={String(data.metrics.stationCount)} detail={`${pluralize(data.metrics.stationCount, 'Station')} dans le réseau`} icon={Building2} tone="blue" />
+            <StatCard label={pluralize(data.metrics.sessionCount, 'Session')} value={String(data.metrics.sessionCount)} detail={pluralize(data.metrics.sessionCount, 'Session enregistrée')} icon={Zap} tone="amber" />
             <StatCard label="Chiffre d’affaires" value={formatMoney(data.metrics.revenue)} detail="Facturation cumulée" icon={CircleDollarSign} tone="violet" />
           </div>
 
@@ -56,9 +58,9 @@ export function DashboardPage() {
             <article className="panel status-panel">
               <div className="panel-heading"><div><p className="panel-kicker">DISPONIBILITÉ</p><h2>État du réseau</h2></div></div>
               <div className="network-summary">
-                <div className="network-ring"><Zap size={25} /><strong>{data.stations.reduce((total, station) => total + station.chargers.filter((charger) => charger.status === 'AVAILABLE').length, 0)}</strong><span>bornes libres</span></div>
+                <div className="network-ring"><Zap size={25} /><strong>{available}</strong><span>{pluralize(available, 'borne libre')}</span></div>
                 <div className="network-breakdown">
-                  <div><span className="legend-dot available" /><span>Disponibles</span><strong>{data.stations.reduce((total, station) => total + station.chargers.filter((charger) => charger.status === 'AVAILABLE').length, 0)}</strong></div>
+                  <div><span className="legend-dot available" /><span>{pluralize(available, 'Disponible')}</span><strong>{available}</strong></div>
                   <div><span className="legend-dot occupied" /><span>Occupées / autres</span><strong>{data.stations.reduce((total, station) => total + station.chargers.filter((charger) => charger.status !== 'AVAILABLE').length, 0)}</strong></div>
                   <Link className="text-link" to="/stations">Consulter les stations <ArrowUpRight size={15} /></Link>
                 </div>

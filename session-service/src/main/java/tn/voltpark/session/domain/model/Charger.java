@@ -29,6 +29,10 @@ public class Charger {
     @Column(length = 20)
     private String connectorType;
 
+    /** Supprime par l'API : invisible, mais garde pour l'historique (sessions, factures). */
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean deleted;
+
     public Charger() {
     }
 
@@ -78,6 +82,14 @@ public class Charger {
 
     public void setMaxPowerKw(Double maxPowerKw) {
         this.maxPowerKw = maxPowerKw;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
     }
 
     public String getConnectorType() {

@@ -41,4 +41,10 @@ public class ChargerEndpoint {
     public RegisterBadgeResponse registerBadge(@RequestPayload RegisterBadgeRequest request) {
         return service.registerBadge(request);
     }
+
+    @PayloadRoot(namespace = NAMESPACE_URI, localPart = "RegisterChargerRequest")
+    @ResponsePayload
+    public RegisterChargerResponse registerCharger(@RequestPayload RegisterChargerRequest request) {
+        return service.registerCharger(request);
+    }
 }

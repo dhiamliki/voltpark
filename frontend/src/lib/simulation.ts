@@ -1,3 +1,5 @@
+import { counted } from './plural'
+
 /**
  * Les bornes sont simulees en temps accelere : une seconde reelle correspond a SIMULATION_FACTOR
  * secondes de charge (SIMULATOR_TIME_FACTOR du simulateur, 60 par defaut). Les kWh, le % de
@@ -22,7 +24,7 @@ export function formatCountdown(ms: number): string {
   const rest = minutes % 60
   if (hours >= 24) {
     const days = Math.round(hours / 24)
-    return `dans ${days} jour${days > 1 ? 's' : ''}`
+    return `dans ${counted(days, 'jour')}`
   }
   return `dans ${hours} h ${String(rest).padStart(2, '0')}`
 }

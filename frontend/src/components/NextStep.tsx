@@ -7,6 +7,7 @@ import { chargerLabel, formatTime, shortName } from '../lib/format'
 import { canStartReservation, nextReservation } from '../lib/reservations'
 import { formatCountdown } from '../lib/simulation'
 import { stationCounts } from '../lib/status'
+import { counted } from '../lib/plural'
 import { useStartSession } from '../lib/useStartSession'
 import { useCharge } from '../state/ChargeContext'
 import { StartErrorBanner } from './sessionParts'
@@ -46,8 +47,6 @@ function Step({ icon, tone = 'accent', title, detail, actions, children }: {
     </section>
   )
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
 
 /**
  * Carte "Prochaine etape" posee sur la carte, toujours une seule chose a faire :
@@ -149,7 +148,7 @@ export function NextStep({ selected }: { selected?: Station }) {
       detail={
         selected
           ? counts.available > 0
-            ? `${plural(counts.available, 'borne libre')} · ${shortName(selected.name)}`
+            ? `${counted(counts.available, 'borne libre')} · ${shortName(selected.name)}`
             : `Aucune borne libre · ${shortName(selected.name)}`
           : 'Touchez une épingle sur la carte'
       }

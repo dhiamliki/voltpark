@@ -126,7 +126,7 @@ export interface RequestOptions {
 }
 
 /**
- * Delai maximal d'une requete : plus long que celui de la gateway (GATEWAY_RESPONSE_TIMEOUT, 10 s),
+ * Delai maximal d'une requete : plus long que celui de la gateway (GATEWAY_RESPONSE_TIMEOUT, 13 s),
  * pour que sa reponse 503 / 504 arrive avant. Le flux en direct (EventSource) n'est pas concerne.
  */
 export const REQUEST_TIMEOUT_MS = 15_000

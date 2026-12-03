@@ -8,6 +8,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import tn.voltpark.session.api.dto.ChargerResponse;
 import tn.voltpark.session.api.dto.StationRequest;
 import tn.voltpark.session.api.dto.StationResponse;
+import tn.voltpark.session.api.dto.StationUpdateRequest;
 import tn.voltpark.session.domain.service.StationService;
 
 import java.net.URI;
@@ -35,6 +36,17 @@ public class StationController {
     @GetMapping("/{id}")
     public StationResponse getStation(@PathVariable Long id) {
         return stationService.getStation(id);
+    }
+
+    @PatchMapping("/{id}")
+    public StationResponse updateStation(@PathVariable Long id, @Valid @RequestBody StationUpdateRequest request) {
+        return stationService.updateStation(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteStation(@PathVariable Long id) {
+        stationService.deleteStation(id);
     }
 
     @GetMapping

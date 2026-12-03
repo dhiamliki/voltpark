@@ -120,7 +120,40 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Supprime un conducteur
+         * @description La ligne est gardee pour l'historique (sessions, factures) mais n'est plus visible. Le conducteur est anonymise et son email redevient libre.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Supprime, pas de corps */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["ProblemDetail404"];
+                /** @description Charge en cours (ACTIVE, PENDING_START) ou reservation a venir */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         /** Met a jour un conducteur */
@@ -352,10 +385,74 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Supprime une station
+         * @description La ligne est gardee pour l'historique (sessions, factures) mais n'est plus visible.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Supprime, pas de corps */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["ProblemDetail404"];
+                /** @description La station a encore des bornes */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Modifie une station
+         * @description Modification partielle : un champ absent n'est pas modifie.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StationUpdateRequest"];
+                };
+            };
+            responses: {
+                /** @description Modification enregistree */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StationResponse"];
+                    };
+                };
+                400: components["responses"]["ProblemDetail400"];
+                404: components["responses"]["ProblemDetail404"];
+            };
+        };
         trace?: never;
     };
     "/stations/{id}/chargers": {
@@ -386,6 +483,7 @@ export interface paths {
                         "application/json": components["schemas"]["ChargerResponse"][];
                     };
                 };
+                404: components["responses"]["ProblemDetail404"];
             };
         };
         put?: never;
@@ -425,7 +523,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** Enregistre une borne dans une station */
+        /**
+         * Enregistre une borne dans une station
+         * @description La borne est aussi declaree a la passerelle SOAP (RegisterCharger), sinon elle ne pourrait pas charger. Passerelle injoignable : 502, la borne n'est pas creee.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -453,6 +554,15 @@ export interface paths {
                 404: components["responses"]["ProblemDetail404"];
                 /** @description Une borne avec cet identifiant existe deja */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                /** @description Passerelle SOAP injoignable, rien n'est modifie */
+                502: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -501,10 +611,101 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Supprime une borne
+         * @description La ligne est gardee pour l'historique (sessions, factures) mais n'est plus visible.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Supprime, pas de corps */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["ProblemDetail404"];
+                /** @description Session en cours ou reservation a venir */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                /** @description Passerelle SOAP injoignable, rien n'est modifie */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Modifie une borne
+         * @description Modification partielle : un champ absent n'est pas modifie. OUT_OF_SERVICE est renvoye comme UNAVAILABLE dans ChargerResponse.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChargerUpdateRequest"];
+                };
+            };
+            responses: {
+                /** @description Modification enregistree */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChargerResponse"];
+                    };
+                };
+                400: components["responses"]["ProblemDetail400"];
+                404: components["responses"]["ProblemDetail404"];
+                /** @description Changement de statut pendant une session */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                /** @description Passerelle SOAP injoignable, rien n'est modifie */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/chargers/{id}/live-status": {
@@ -539,6 +740,7 @@ export interface paths {
                         };
                     };
                 };
+                404: components["responses"]["ProblemDetail404"];
             };
         };
         put?: never;
@@ -1165,6 +1367,8 @@ export interface components {
             name: string;
             /** @example Avenue Habib Bourguiba, Tunis */
             address?: string;
+            /** @example Tunis */
+            city?: string;
             /**
              * Format: double
              * @example 36.8002
@@ -1196,6 +1400,44 @@ export interface components {
              */
             idleFeePerMinute: number;
         };
+        StationUpdateRequest: {
+            /** @example VoltPark Tunis Centre */
+            name?: string;
+            /** @example Avenue Habib Bourguiba, Tunis */
+            address?: string;
+            /** @example Tunis */
+            city?: string;
+            /**
+             * Format: double
+             * @example 36.8002
+             */
+            latitude?: number;
+            /**
+             * Format: double
+             * @example 10.1865
+             */
+            longitude?: number;
+            /**
+             * Format: double
+             * @example 0.45
+             */
+            pricePerKwh?: number;
+            /**
+             * Format: double
+             * @example 0.55
+             */
+            peakPricePerKwh?: number;
+            /**
+             * Format: double
+             * @example 0.35
+             */
+            offPeakPricePerKwh?: number;
+            /**
+             * Format: double
+             * @example 0.1
+             */
+            idleFeePerMinute?: number;
+        };
         StationResponse: {
             /** Format: int64 */
             id?: number;
@@ -1216,6 +1458,7 @@ export interface components {
              */
             corridor?: string | null;
             address?: string;
+            city?: string | null;
             latitude?: number;
             longitude?: number;
             pricePerKwh?: number;
@@ -1239,6 +1482,16 @@ export interface components {
             chargerType?: "SOAP" | "OCPI" | "STANDARD";
             /** @example 50 */
             maxPowerKw?: number;
+            /** @example CCS */
+            connectorType?: string;
+        };
+        ChargerUpdateRequest: {
+            /** @example 50 */
+            maxPowerKw?: number;
+            /** @example CCS */
+            connectorType?: string;
+            /** @enum {string} */
+            status?: "AVAILABLE" | "OUT_OF_SERVICE";
         };
         ChargerResponse: {
             /** @example CP-460375-1 */

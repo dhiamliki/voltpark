@@ -28,6 +28,7 @@ public class AdminController {
         // les revenus sont regroupes par identifiant : deux stations peuvent porter le meme nom
         Map<String, String> stationIdByCharger = new HashMap<>();
         Map<String, BigDecimal> revenue = new HashMap<>();
+        BigDecimal deletedRevenue = BigDecimal.ZERO; // factures de bornes supprimees depuis
         for (var station : stations) {
             String stationId = String.valueOf(station.get("id"));
             revenue.put(stationId, BigDecimal.ZERO);
@@ -37,16 +38,22 @@ public class AdminController {
         for (var session : sessions) chargerBySession.put(String.valueOf(session.get("id")), String.valueOf(session.get("chargerId")));
         for (var invoice : invoices) {
             String stationId = stationIdByCharger.get(chargerBySession.get(String.valueOf(invoice.get("sessionId"))));
-            if (stationId != null) revenue.merge(stationId, decimal(invoice.get("totalAmount")), BigDecimal::add);
+            BigDecimal amount = decimal(invoice.get("totalAmount"));
+            if (stationId != null) revenue.merge(stationId, amount, BigDecimal::add);
+            else deletedRevenue = deletedRevenue.add(amount);
         }
-        List<Map<String, Object>> stationInvoices = stations.stream().map(station -> Map.<String, Object>of(
+        List<Map<String, Object>> stationInvoices = new ArrayList<>(stations.stream().map(station -> Map.<String, Object>of(
                 "stationId", station.get("id"),
                 "station", String.valueOf(station.get("name")),
-                "city", cityOf(station.get("address")),
+                "city", station.get("city") != null ? station.get("city") : cityOf(station.get("address")),
                 "totalAmount", revenue.get(String.valueOf(station.get("id"))),
-                "currency", "TND")).toList();
+                "currency", "TND")).toList());
+        if (deletedRevenue.signum() > 0) {
+            stationInvoices.add(Map.of("stationId", 0, "station", "Bornes supprimées", "city", "",
+                    "totalAmount", deletedRevenue, "currency", "TND"));
+        }
         return Map.of("drivers", drivers, "stations", stations, "sessions", sessions, "invoices", invoices,
-                "metrics", Map.of("driverCount", drivers.size(), "stationCount", stations.size(), "sessionCount", sessions.size(), "revenue", revenue.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)),
+                "metrics", Map.of("driverCount", drivers.size(), "stationCount", stations.size(), "sessionCount", sessions.size(), "revenue", revenue.values().stream().reduce(deletedRevenue, BigDecimal::add)),
                 "stationInvoices", stationInvoices);
     }
 
@@ -81,10 +88,44 @@ public class AdminController {
         return patch("/api/v1/drivers/" + id + "/badge", request);
     }
 
+    @PatchMapping("/drivers/{id}")
+    public Map<String, Object> updateDriver(@PathVariable Long id, @RequestBody Map<String, Object> request) {
+        return patch("/api/v1/drivers/" + id, request);
+    }
+
+    @DeleteMapping("/drivers/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteDriver(@PathVariable Long id) {
+        delete("/api/v1/drivers/{id}", id);
+    }
+
+    @PatchMapping("/stations/{id}")
+    public Map<String, Object> updateStation(@PathVariable Long id, @RequestBody Map<String, Object> request) {
+        return patch("/api/v1/stations/" + id, request);
+    }
+
+    @DeleteMapping("/stations/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteStation(@PathVariable Long id) {
+        delete("/api/v1/stations/{id}", id);
+    }
+
+    @PatchMapping("/chargers/{id}")
+    public Map<String, Object> updateCharger(@PathVariable String id, @RequestBody Map<String, Object> request) {
+        return patch("/api/v1/chargers/{id}", request, id);
+    }
+
+    @DeleteMapping("/chargers/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteCharger(@PathVariable String id) {
+        delete("/api/v1/chargers/{id}", id);
+    }
+
+    private void delete(String path, Object id) { client.delete().uri(path, id).retrieve().toBodilessEntity(); }
     private List<Map<String, Object>> get(String path) { List<Map<String, Object>> result = client.get().uri(path).retrieve().body(LIST); return result == null ? List.of() : result; }
-    private Map<String, Object> patch(String path, Object request) {
+    private Map<String, Object> patch(String path, Object request, Object... variables) {
         return Objects.requireNonNull(client.patch()
-                .uri(path)
+                .uri(path, variables)
                 .body(request)
                 .retrieve()
                 .body(OBJECT), "Session service returned an empty driver response");

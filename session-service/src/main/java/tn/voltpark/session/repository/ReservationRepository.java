@@ -1,5 +1,6 @@
 package tn.voltpark.session.repository;
 
+import java.util.Collection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -27,4 +28,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             @Param("chargerId") String chargerId,
             @Param("startTime") Instant startTime,
             @Param("endTime") Instant endTime);
+
+    boolean existsByDriverIdAndStatusInAndEndTimeAfter(
+            Long driverId, Collection<Reservation.ReservationStatus> statuses, Instant instant);
+
+    boolean existsByChargerIdAndStatusInAndEndTimeAfter(
+            String chargerId, Collection<Reservation.ReservationStatus> statuses, Instant instant);
 }

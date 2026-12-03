@@ -15,6 +15,9 @@ public record StationRequest(
         @Size(max = 255, message = "L'adresse fait au plus 255 caracteres")
         String address,
 
+        @Size(max = 100, message = "La ville fait au plus 100 caracteres")
+        String city,
+
         @DecimalMin(value = "-90.0", message = "La latitude doit être comprise entre -90 et 90")
         @DecimalMax(value = "90.0", message = "La latitude doit être comprise entre -90 et 90")
         Double latitude,

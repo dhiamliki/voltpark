@@ -43,6 +43,12 @@ public class DriverController {
         return driverService.updateDriver(id, request);
     }
 
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteDriver(@PathVariable Long id) {
+        driverService.deleteDriver(id);
+    }
+
     @PatchMapping("/{id}/block")
     public DriverResponse setBlocked(@PathVariable Long id, @Valid @RequestBody DriverBlockRequest request) {
         return driverService.setBlocked(id, request.blocked());

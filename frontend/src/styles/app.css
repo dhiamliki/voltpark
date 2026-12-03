@@ -181,6 +181,30 @@
   gap: var(--space-4);
 }
 
+.tariff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+
+.tariff-pill svg {
+  flex-shrink: 0;
+}
+
+.tariff-pill--peak {
+  background: var(--warning-tint);
+  color: var(--warning-ink);
+}
+
+.tariff-pill--offpeak {
+  background: var(--success-tint);
+  color: var(--success-ink);
+}
+
 .search {
   display: flex;
   align-items: center;

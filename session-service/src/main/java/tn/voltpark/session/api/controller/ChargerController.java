@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import tn.voltpark.session.api.dto.ChargerRequest;
 import tn.voltpark.session.api.dto.ChargerResponse;
+import tn.voltpark.session.api.dto.ChargerUpdateRequest;
 import tn.voltpark.session.client.soap.ChargerSoapClient;
 import tn.voltpark.session.domain.model.Charger;
 import tn.voltpark.session.domain.service.StationService;
@@ -39,6 +40,17 @@ public class ChargerController {
     @GetMapping("/{id}")
     public ChargerResponse getCharger(@PathVariable String id) {
         return stationService.getCharger(id);
+    }
+
+    @PatchMapping("/{id}")
+    public ChargerResponse updateCharger(@PathVariable String id, @Valid @RequestBody ChargerUpdateRequest request) {
+        return stationService.updateCharger(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteCharger(@PathVariable String id) {
+        stationService.deleteCharger(id);
     }
 
     @GetMapping
