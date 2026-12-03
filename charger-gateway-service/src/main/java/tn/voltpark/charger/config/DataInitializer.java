@@ -68,10 +68,9 @@ public class DataInitializer implements CommandLineRunner {
             badgeRepository.save(new AuthorizedBadge("TAG-001", "driver-1", true));
             badgeRepository.save(new AuthorizedBadge("TAG-002", "driver-2", true));
             badgeRepository.save(new AuthorizedBadge("TAG-003", "driver-3", true));
-            // badge bloque : demonstration du refus (SOAP Fault BADGE_REFUSED, 403)
-            badgeRepository.save(new AuthorizedBadge("TAG-BLOCKED", "driver-4", false));
+            badgeRepository.save(new AuthorizedBadge("TAG-004", "driver-4", true));
 
-            log.info("Preloaded default authorized badges into charger-db");
+            log.info("Preloaded default VoltPark tags into charger-db");
         }
     }
 

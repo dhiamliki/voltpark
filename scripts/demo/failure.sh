@@ -1,6 +1,6 @@
 #!/bin/sh
 # Demonstration des erreurs et des pannes, via l'API Gateway :
-#   A. badge bloque : la borne repond par une SOAP Fault, c'est une reponse metier (403) :
+#   A. compte conducteur bloque : session-service repond 403 avant l'appel SOAP :
 #      pas de nouvel essai, pas de PENDING_START, le circuit breaker reste ferme.
 #   B. charger-gateway-service arrete : nouveaux essais avec backoff, puis la session passe
 #      en PENDING_START ; une fois le service revenu, POST /sessions/{id}/start-attempts la demarre.
@@ -17,13 +17,13 @@ info "Gateway : $GATEWAY_URL"
 
 call GET /drivers
 DRIVER_ID=$(echo "$BODY" | tr '}' '\n' | grep "\"badgeId\":\"$BADGE\"" | field id)
-BLOCKED_ID=$(echo "$BODY" | tr '}' '\n' | grep '"badgeId":"TAG-BLOCKED"' | field id)
+BLOCKED_ID=$(echo "$BODY" | tr '}' '\n' | grep '"blocked":true' | field id)
 [ -n "$DRIVER_ID" ] || fail "aucun conducteur avec le badge $BADGE"
-[ -n "$BLOCKED_ID" ] || fail "aucun conducteur avec le badge TAG-BLOCKED"
+[ -n "$BLOCKED_ID" ] || fail "aucun conducteur bloque"
 info "conducteur id=$DRIVER_ID (badge $BADGE), conducteur bloque id=$BLOCKED_ID, borne $CHARGER"
 
 # ---------------------------------------------------------------- A
-step "A1. Badge bloque, 3 demarrages : attendu 403 a chaque fois (SOAP Fault BADGE_REFUSED)"
+step "A1. Compte bloque, 3 demarrages : attendu 403 par session-service, avant l'appel SOAP"
 for attempt in 1 2 3; do
     call POST /sessions "{\"driverId\":$BLOCKED_ID,\"chargerId\":\"$CHARGER\"}"
     info "$(echo "$BODY" | field errorCode) : $(echo "$BODY" | detail)"

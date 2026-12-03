@@ -1,5 +1,5 @@
 # Demonstration des erreurs et des pannes, via l'API Gateway :
-#   A. badge bloque : la borne repond par une SOAP Fault, c'est une reponse metier (403) :
+#   A. compte conducteur bloque : session-service repond 403 avant l'appel SOAP :
 #      pas de nouvel essai, pas de PENDING_START, le circuit breaker reste ferme.
 #   B. charger-gateway-service arrete : nouveaux essais avec backoff, puis la session passe
 #      en PENDING_START ; une fois le service revenu, POST /sessions/{id}/start-attempts la demarre.
@@ -14,11 +14,13 @@ $Badge = if ($env:DEMO_BADGE) { $env:DEMO_BADGE } else { "TAG-002" }
 $Charger = if ($env:DEMO_CHARGER) { $env:DEMO_CHARGER } else { "CP-175672-2" }
 Write-Info "Gateway : $GatewayUrl"
 $DriverId = Get-DriverId $Badge
-$BlockedId = Get-DriverId "TAG-BLOCKED"
+$BlockedDriver = (Invoke-Api GET "/drivers").Json | Where-Object { $_.blocked } | Select-Object -First 1
+if (-not $BlockedDriver) { Stop-Demo "aucun conducteur bloque" }
+$BlockedId = $BlockedDriver.id
 Write-Info "conducteur id=$DriverId (badge $Badge), conducteur bloque id=$BlockedId, borne $Charger"
 
 # ---------------------------------------------------------------- A
-Write-Step "A1. Badge bloque, 3 demarrages : attendu 403 a chaque fois (SOAP Fault BADGE_REFUSED)"
+Write-Step "A1. Compte bloque, 3 demarrages : attendu 403 par session-service, avant l'appel SOAP"
 for ($attempt = 1; $attempt -le 3; $attempt++) {
     $r = Invoke-Api POST "/sessions" @{ driverId = $BlockedId; chargerId = $Charger }
     Write-Info "$($r.Json.errorCode) : $($r.Json.detail)"

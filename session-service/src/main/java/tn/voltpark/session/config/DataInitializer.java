@@ -126,10 +126,13 @@ public class DataInitializer implements CommandLineRunner {
             driverRepository.save(new Driver("Amine Gharbi", "amine.gharbi@voltpark.tn", "TAG-001", "+216 20 123 456"));
             driverRepository.save(new Driver("Leila Hamdi", "leila.hamdi@voltpark.tn", "TAG-002", "+216 21 654 321"));
             driverRepository.save(new Driver("Karim Jaziri", "karim.jaziri@voltpark.tn", "TAG-003", "+216 22 111 222"));
-            // badge bloque par la passerelle des bornes : demonstration du refus (403)
-            driverRepository.save(new Driver("Nour Chaabane", "nour.chaabane@voltpark.tn", "TAG-BLOCKED", "+216 23 333 444"));
+            Driver nour = new Driver("Nour Chaabane", "nour.chaabane@voltpark.tn", "TAG-004", "+216 23 333 444");
+            nour.setBlocked(true);
+            driverRepository.save(nour);
             log.info("Preloaded default drivers in session-service");
         }
+
+        migrateLegacyBadgeIds();
 
         if (stationRepository.count() == 0) {
             seedStations();
@@ -139,6 +142,28 @@ public class DataInitializer implements CommandLineRunner {
             seedHistory();
             seedUpcomingReservations();
         }
+    }
+
+    private void migrateLegacyBadgeIds() {
+        for (Driver driver : driverRepository.findAll()) {
+            String legacyBadgeId = driver.getBadgeId();
+            if ("TAG-BLOCKED".equals(legacyBadgeId)) {
+                driver.setBlocked(true);
+            }
+            if (!legacyBadgeId.matches("TAG-\\d{3,}")) {
+                driver.setBadgeId(nextAvailableDemoBadge());
+                log.info("Migrated legacy badge for driver {} to {}", driver.getId(), driver.getBadgeId());
+            }
+        }
+    }
+
+    private String nextAvailableDemoBadge() {
+        int number = 4;
+        String badgeId;
+        do {
+            badgeId = "TAG-" + String.format(java.util.Locale.ROOT, "%03d", number++);
+        } while (driverRepository.existsByBadgeId(badgeId));
+        return badgeId;
     }
 
     /** Stations reelles et leurs bornes : une borne par point de charge (quantite des connecteurs). */

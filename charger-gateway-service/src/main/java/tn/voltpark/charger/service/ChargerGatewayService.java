@@ -41,12 +41,13 @@ public class ChargerGatewayService {
         log.info("SOAP RemoteStartTransaction request: chargerId={}, idTag={}, connectorId={}",
                 request.getChargerId(), request.getIdTag(), request.getConnectorId());
 
-        // 1. Verification du badge
+        // session-service is the source of truth for driver access; accept generated VoltPark tags
+        // even when they have not been seeded in this service's local badge table.
         AuthorizedBadge badge = badgeRepository.findByIdTag(request.getIdTag()).orElse(null);
-        if (badge == null) {
+        if (badge == null && (request.getIdTag() == null || !request.getIdTag().matches("TAG-\\d{3,}"))) {
             throw new BadgeRefusedException(request.getIdTag(), "Badge non reconnu");
         }
-        if (!badge.isActive()) {
+        if (badge != null && !badge.isActive()) {
             throw new BadgeRefusedException(request.getIdTag(), "Badge désactivé ou bloqué");
         }
 

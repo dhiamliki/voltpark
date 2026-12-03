@@ -53,7 +53,7 @@ Il n'y a pas de mot de passe : on choisit un compte sur l'écran d'accueil (il e
 | Amine Gharbi | `TAG-001` | autorisé |
 | Leila Hamdi | `TAG-002` | autorisé (utilisé par les scripts de démonstration) |
 | Karim Jaziri | `TAG-003` | autorisé |
-| Nour Chaabane | `TAG-BLOCKED` | **refusé par les bornes** : SOAP Fault `BADGE_REFUSED`, réponse 403, « Badge refusé » dans l'application |
+| Nour Chaabane | `TAG-004` (attribué automatiquement) | compte bloqué : 403 par session-service ; son tag suit le même format que les autres |
 
 ## Architecture
 
