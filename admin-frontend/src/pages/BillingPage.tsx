@@ -7,6 +7,17 @@ import { formatDate, formatMoney } from '../utils/format'
 export function BillingPage() {
   const { data, error, loading, reload } = useAdminOverview()
   const driversById = new Map((data?.drivers ?? []).map((driver) => [driver.id, driver]))
+  const stationByCharger = new Map(
+    (data?.stations ?? []).flatMap((station) => station.chargers.map((charger) => [charger.id, station.name] as const)),
+  )
+  const chargerBySession = new Map((data?.sessions ?? []).map((session) => [session.id, session.chargerId]))
+  const invoiceCountsByStation = new Map<string, number>()
+
+  for (const invoice of data?.invoices ?? []) {
+    const chargerId = chargerBySession.get(invoice.sessionId)
+    const station = chargerId ? stationByCharger.get(chargerId) : undefined
+    if (station) invoiceCountsByStation.set(station, (invoiceCountsByStation.get(station) ?? 0) + 1)
+  }
 
   return (
     <section>
@@ -24,8 +35,7 @@ export function BillingPage() {
             <div className="panel-heading"><div><p className="panel-kicker">PAR STATION</p><h2>Revenus cumulés</h2></div></div>
             <div className="table-scroll"><table className="data-table"><thead><tr><th>Station</th><th>Factures</th><th>Montant total</th></tr></thead><tbody>
               {data.stationInvoices.map((row) => {
-                const count = data.invoices.filter((invoice) => data.sessions.find((session) => session.id === invoice.sessionId)?.chargerId && data.stations.find((station) => station.name === row.station)?.chargers.some((charger) => charger.id === data.sessions.find((session) => session.id === invoice.sessionId)?.chargerId)).length
-                return <tr key={row.station}><td><strong>{row.station}</strong></td><td>{count}</td><td className="amount-cell">{formatMoney(row.totalAmount)}</td></tr>
+                return <tr key={row.station}><td><strong>{row.station}</strong></td><td>{invoiceCountsByStation.get(row.station) ?? 0}</td><td className="amount-cell">{formatMoney(row.totalAmount)}</td></tr>
               })}
               {data.stationInvoices.length === 0 && <tr><td className="empty-cell" colSpan={3}>Aucune facture par station.</td></tr>}
             </tbody></table></div>

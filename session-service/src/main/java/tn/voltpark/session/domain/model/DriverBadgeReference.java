@@ -20,7 +20,7 @@ public class DriverBadgeReference {
     )
     private Long id;
 
-    protected DriverBadgeReference() {
+    public DriverBadgeReference() {
     }
 
     public Long getId() {
