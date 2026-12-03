@@ -3,7 +3,7 @@
  * Les erreurs au format ProblemDetail (RFC 7807) deviennent des ApiError avec un message en francais.
  */
 
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1').replace(/\/+$/, '')
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '')
 
 /** Corps d'erreur renvoye par session-service et la gateway (application/problem+json). */
 export interface ProblemDetail {

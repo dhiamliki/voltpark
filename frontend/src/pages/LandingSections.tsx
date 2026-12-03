@@ -17,7 +17,6 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
-  UserPlus,
   Users,
   Zap,
 } from 'lucide-react'
@@ -28,11 +27,9 @@ export type LandingSection = 'home' | 'about' | 'services' | 'overview' | 'conta
 
 interface SectionProps {
   onEnterApp: () => void
-  onOpenAccount: () => void
-  entering?: boolean
 }
 
-export function HomeSection({ onEnterApp, onOpenAccount, entering }: SectionProps) {
+export function HomeSection({ onEnterApp }: SectionProps) {
   return (
     <div className="landing-section">
       <section className="landing-hero">
@@ -42,18 +39,14 @@ export function HomeSection({ onEnterApp, onOpenAccount, entering }: SectionProp
           </Pill>
           <h1>Bienvenue sur VoltPark</h1>
           <p className="landing-hero__lead">
-            Localisez les bornes de recharge sur l’autoroute A1, le Grand Tunis et Sfax, démarrez votre
-            session avec votre badge RFID, suivez votre charge en direct et consultez vos factures en toute
+            Localisez les bornes de recharge sur l’autoroute A1, le Grand Tunis et Sfax, accédez directement
+            aux services des stations, suivez votre charge en direct et consultez vos factures en toute
             transparence.
           </p>
           <div className="landing-hero__actions">
-            <button type="button" className="btn btn--primary" onClick={onEnterApp} disabled={entering}>
+            <button type="button" className="btn btn--primary" onClick={onEnterApp}>
               <Zap size={18} strokeWidth={2} fill="currentColor" aria-hidden />
-              {entering ? 'Ouverture…' : 'Accéder à la carte'}
-            </button>
-            <button type="button" className="btn btn--outline" onClick={onOpenAccount}>
-              <UserPlus size={18} strokeWidth={ICON_STROKE} aria-hidden />
-              Créer un compte
+              Accéder à la carte
             </button>
             <Link to="/services" className="link-button">
               Découvrir nos services <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
@@ -142,12 +135,12 @@ export function HomeSection({ onEnterApp, onOpenAccount, entering }: SectionProp
   )
 }
 
-export function AboutSection({ onEnterApp, onOpenAccount }: SectionProps) {
+export function AboutSection({ onEnterApp }: SectionProps) {
   const commitments = [
     {
       icon: Zap,
-      title: 'Simplicité au quotidien',
-      text: 'Un seul badge RFID suffit pour déverrouiller une borne, lancer votre session et retrouver toutes vos factures au même endroit.',
+      title: 'Accès direct sans contrainte',
+      text: 'Consultez toutes les stations, lancez une charge, réservez un créneau et suivez vos factures immédiatement depuis le tableau de bord.',
     },
     {
       icon: Clock,
@@ -157,12 +150,12 @@ export function AboutSection({ onEnterApp, onOpenAccount }: SectionProps) {
     {
       icon: Leaf,
       title: 'Maîtrise de votre consommation',
-      text: 'Suivez vos kWh consommés, vos dépenses mensuelles et votre estimation de CO₂ évité depuis votre historique personnel.',
+      text: 'Suivez les kWh consommés, les dépenses mensuelles et l’estimation de CO₂ évité depuis l’historique.',
     },
     {
       icon: ShieldCheck,
       title: 'Tarifs lisibles et sans surprise',
-      text: 'Consultez à l’avance le tarif par kWh en heures pleines, heures creuses et les éventuels frais d’occupation avant de charger.',
+      text: 'Consultez à l’avance le tarif par kWh en heures pleines, heures creuses et les frais d’occupation avant de charger.',
     },
   ]
 
@@ -175,8 +168,7 @@ export function AboutSection({ onEnterApp, onOpenAccount }: SectionProps) {
         <h1>Votre partenaire de recharge électrique en Tunisie</h1>
         <p className="landing-lead">
           VoltPark accompagne les conducteurs de véhicules électriques au quotidien avec un réseau de bornes
-          accessibles, une gestion fluide des recharges par badge RFID et une facturation claire pour tous
-          vos trajets urbains et autoroutiers.
+          accessibles, une gestion fluide des recharges et une facturation claire pour tous vos trajets urbains et autoroutiers.
         </p>
       </header>
 
@@ -238,14 +230,11 @@ export function AboutSection({ onEnterApp, onOpenAccount }: SectionProps) {
       <div className="landing-cta card card--padded">
         <div>
           <h2>Prêt à recharger avec VoltPark ?</h2>
-          <p className="muted">Ouvrez la carte des stations ou créez votre profil conducteur dès maintenant.</p>
+          <p className="muted">Ouvrez directement le tableau de bord pour voir les stations et tous leurs services.</p>
         </div>
         <div className="landing-cta__actions">
-          <button type="button" className="btn btn--outline" onClick={onOpenAccount}>
-            Créer un compte
-          </button>
           <button type="button" className="btn btn--primary" onClick={onEnterApp}>
-            Accéder à la carte <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
+            Ouvrir le tableau de bord <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
           </button>
         </div>
       </div>
@@ -253,7 +242,7 @@ export function AboutSection({ onEnterApp, onOpenAccount }: SectionProps) {
   )
 }
 
-export function ServicesSection({ onEnterApp, onOpenAccount }: SectionProps) {
+export function ServicesSection({ onEnterApp }: SectionProps) {
   const services = [
     {
       icon: MapPin,
@@ -262,7 +251,7 @@ export function ServicesSection({ onEnterApp, onOpenAccount }: SectionProps) {
       description:
         'Visualisez en un coup d’œil les bornes libres, occupées ou indisponibles, filtrez par zone (Autoroute A1, Grand Tunis, Sfax) et trouvez la puissance adaptée.',
       details: [
-        'Statut en temps réel de chaque point de charge',
+        'Statut en temps réel et diagnostic SOAP de chaque borne',
         'Détail des connecteurs (CCS, CHAdeMO, Type 2) et puissances (kW)',
         'Recherche instantanée par ville, station ou opérateur',
       ],
@@ -272,9 +261,9 @@ export function ServicesSection({ onEnterApp, onOpenAccount }: SectionProps) {
       tone: 'success' as const,
       title: 'Recharge immédiate & suivi en direct',
       description:
-        'Démarrez votre charge directement depuis la station choisie avec votre badge RFID et suivez l’évolution de la session seconde par seconde.',
+        'Démarrez votre charge directement depuis la station choisie et suivez l’évolution de la session seconde par seconde.',
       details: [
-        'Démarrage rapide par badge RFID personnel',
+        'Démarrage rapide sans authentification préalable',
         'Courbe de puissance instantanée et jauge de batterie en direct',
         'Arrêt sécurisé à tout moment depuis votre écran',
       ],
@@ -341,14 +330,11 @@ export function ServicesSection({ onEnterApp, onOpenAccount }: SectionProps) {
       <div className="landing-cta card card--padded">
         <div>
           <h2>Essayez nos services dès maintenant</h2>
-          <p className="muted">Accédez à la carte des bornes ou créez votre compte conducteur.</p>
+          <p className="muted">Accédez directement au tableau de bord des stations et bornes.</p>
         </div>
         <div className="landing-cta__actions">
-          <button type="button" className="btn btn--outline" onClick={onOpenAccount}>
-            Créer un compte
-          </button>
           <button type="button" className="btn btn--primary" onClick={onEnterApp}>
-            Ouvrir la carte <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
+            Ouvrir le tableau de bord <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
           </button>
         </div>
       </div>
@@ -361,12 +347,12 @@ export function OverviewSection({ onEnterApp }: SectionProps) {
     {
       step: '01',
       title: 'Trouver une borne',
-      text: 'Repérez sur la carte une station proche avec une borne disponible correspondant à votre véhicule.',
+      text: 'Repérez sur la carte ou la liste une station proche avec une borne disponible correspondant à votre véhicule.',
     },
     {
       step: '02',
       title: 'Démarrer ou réserver',
-      text: 'Lancez la charge immédiatement avec votre badge RFID ou réservez un créneau horaire à l’avance.',
+      text: 'Lancez la charge immédiatement ou réservez un créneau horaire à l’avance depuis la fiche station.',
     },
     {
       step: '03',
@@ -376,34 +362,34 @@ export function OverviewSection({ onEnterApp }: SectionProps) {
     {
       step: '04',
       title: 'Consulter la facture',
-      text: 'Recevez votre reçu détaillé HP / HC et retrouvez toutes vos sessions dans votre historique.',
+      text: 'Recevez votre reçu détaillé HP / HC et retrouvez toutes vos sessions dans l’historique.',
     },
   ]
 
   const spaces = [
     {
       icon: MapPin,
-      badge: 'Carte',
-      title: 'Carte interactive des stations',
-      text: 'Consultez les 14 stations en Tunisie, filtrez par corridor (Autoroute A1, Grand Tunis, Sfax) et vérifiez les tarifs et connecteurs de chaque borne avant de vous déplacer.',
+      badge: 'Stations & Carte',
+      title: 'Carte interactive et services des stations',
+      text: 'Consultez les 14 stations en Tunisie, filtrez par corridor ou puissance et vérifiez tous les services, tarifs et connecteurs de chaque borne.',
     },
     {
       icon: BatteryCharging,
       badge: 'Ma charge',
       title: 'Tableau de bord en temps réel',
-      text: 'Gardez un œil sur votre session active grâce à la jauge de batterie, au graphique de puissance instantanée et au contrôle d’arrêt sécurisé.',
+      text: 'Gardez un œil sur la session active grâce à la jauge de batterie, au graphique de puissance instantanée et au contrôle d’arrêt sécurisé.',
     },
     {
       icon: CalendarDays,
       badge: 'Réservations',
-      title: 'Planification de vos recharges',
-      text: 'Réservez votre borne selon le jour, l’heure et la durée souhaitée, suivez le compte à rebours et démarrez votre session dès l’ouverture du créneau.',
+      title: 'Planification des recharges',
+      text: 'Réservez votre borne selon le jour, l’heure et la durée souhaitée, suivez le compte à rebours et démarrez la session dès l’ouverture du créneau.',
     },
     {
       icon: FileText,
       badge: 'Historique',
       title: 'Suivi mensuel et factures',
-      text: 'Accédez à vos indicateurs du mois (énergie en kWh, montant total en DT, nombre de sessions, CO₂ évité) et consultez chaque facture détaillée.',
+      text: 'Accédez aux indicateurs du mois (énergie en kWh, montant total en DT, nombre de sessions, CO₂ évité) et consultez chaque facture détaillée.',
     },
   ]
 
@@ -415,8 +401,7 @@ export function OverviewSection({ onEnterApp }: SectionProps) {
         </Pill>
         <h1>Comment fonctionne la plateforme au quotidien</h1>
         <p className="landing-lead">
-          VoltPark rassemble dans une interface claire tout ce dont un conducteur a besoin pour localiser une
-          borne, recharger son véhicule et suivre ses factures sans effort.
+          VoltPark rassemble dans une interface claire tout le nécessaire pour localiser une borne, recharger un véhicule et suivre les factures sans effort.
         </p>
       </header>
 
@@ -460,11 +445,11 @@ export function OverviewSection({ onEnterApp }: SectionProps) {
       <div className="landing-cta card card--padded">
         <div>
           <h2>Découvrir VoltPark sur le terrain</h2>
-          <p className="muted">Ouvrez la carte pour consulter les stations et bornes disponibles autour de vous.</p>
+          <p className="muted">Ouvrez le tableau de bord pour consulter les stations et bornes disponibles.</p>
         </div>
         <div className="landing-cta__actions">
           <button type="button" className="btn btn--primary" onClick={onEnterApp}>
-            Accéder à la carte <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
+            Ouvrir le tableau de bord <ArrowRight size={16} strokeWidth={ICON_STROKE} aria-hidden />
           </button>
         </div>
       </div>
@@ -498,8 +483,7 @@ export function ContactSection() {
         </Pill>
         <h1>Contacter le service VoltPark</h1>
         <p className="landing-lead">
-          Une question sur nos stations, la création de votre badge RFID ou votre facturation ? Notre équipe
-          vous répond rapidement.
+          Une question sur nos stations, les bornes ou la facturation ? Notre équipe vous répond rapidement.
         </p>
       </header>
 
@@ -527,8 +511,7 @@ export function ContactSection() {
             </span>
             <h2>Assistance conducteurs</h2>
             <p className="muted">
-              Support dédié 7j/7 pour l’activation de votre badge, vos réservations et le suivi de vos
-              factures.
+              Support dédié 7j/7 pour le suivi des stations, vos réservations et vos factures.
             </p>
           </div>
         </div>
@@ -579,7 +562,7 @@ export function ContactSection() {
                   className="input"
                   value={values.subject}
                   onChange={update('subject')}
-                  placeholder="Stations, badge RFID, réservation…"
+                  placeholder="Stations, réservation, facturation…"
                 />
               </label>
               <label className="field">

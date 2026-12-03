@@ -1,10 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, AlertTriangle, BadgeCheck, Check, Clock3, LoaderCircle, PlugZap, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, BadgeCheck, CalendarDays, Check, Clock3, LoaderCircle, PlugZap, X } from 'lucide-react'
 import type { Charger, Station } from '../api/voltpark'
 import { connectorName, powerLabel } from '../lib/chargers'
 import { chargerLabel, formatMoney, shortName } from '../lib/format'
 import { isOnA1 } from '../lib/regions'
+import { currentMode, currentTariffPeriod } from '../lib/tariff'
 import { useStartSession } from '../lib/useStartSession'
 import { useDriver } from '../state/DriverContext'
 import { StationThumb } from './Illustrations'
@@ -35,26 +36,22 @@ function StateRow({ tone, icon, title, children, action, live = 'polite' }: {
 }
 
 /**
- * "Charger maintenant" : station, borne, puissance, connecteur, prix et badge du conducteur.
- * "Demarrer la charge" envoie POST /sessions sans reservation, puis ouvre Ma charge.
- * Panneau lateral sur ordinateur, feuille du bas sur mobile. Sous le bouton, une ligne d'etat :
- * Demarrage..., Badge refuse (changer de compte), Borne occupee (choisir une autre borne),
- * Demarrage en attente (reessayer).
+ * "Charger maintenant" : station, borne, puissance, connecteur, tarifs complets et demarrage direct
+ * sans compte requis.
  */
 export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
   station: Station
   charger: Charger
   onClose: () => void
-  /** refus sur la borne (occupee, reservee...) : fermer et revenir a la liste des bornes */
   onChooseAnother: () => void
 }) {
-  const { driver, selectDriver } = useDriver()
+  const { driver } = useDriver()
   const { start, retry, busyKey, error, pending } = useStartSession()
   const startButton = useRef<HTMLButtonElement>(null)
   const failure = error ? startErrorTitle(error) : null
   const kind = failure?.kind ?? null
+  const tariff = currentTariffPeriod()
 
-  // focus sur l'action principale, Echap ferme, focus rendu a l'element d'origine
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
     startButton.current?.focus()
@@ -68,29 +65,13 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
 
   const starting = busyKey === charger.id
   const retrying = pending != null && busyKey === `retry-${pending.id}`
-  const missingAccount = !driver?.id
   const ref = error?.requestId ? <span className="state-row__ref">Réf. {error.requestId.slice(0, 8)}</span> : null
 
   let state: ReactNode = null
-  if (missingAccount) {
-    state = (
-      <StateRow
-        tone="info"
-        icon={<AlertCircle size={20} strokeWidth={2} />}
-        title="Compte conducteur requis"
-        action={
-          <Link to="/parametres" className="link-button" onClick={onClose}>
-            Créer un compte ou se connecter
-          </Link>
-        }
-      >
-        Créez ou connectez votre compte conducteur pour démarrer une recharge.
-      </StateRow>
-    )
-  } else if (starting) {
+  if (starting) {
     state = (
       <StateRow tone="accent" icon={<LoaderCircle size={20} strokeWidth={2} className="spin" />} title="Démarrage…">
-        La borne vérifie votre badge.
+        Initialisation de la session sur la borne.
       </StateRow>
     )
   } else if (pending) {
@@ -122,9 +103,9 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
         icon={<X size={20} strokeWidth={2.5} />}
         title={failure.title}
         action={
-          <button type="button" className="link-button" onClick={() => selectDriver(null)}>
-            Changer de compte
-          </button>
+          <Link to="/parametres" className="link-button" onClick={onClose}>
+            Changer de badge dans Paramètres
+          </Link>
         }
       >
         {failure.hint}
@@ -194,8 +175,13 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
             <span>{powerLabel(charger.maxPowerKw)}</span>
             <span aria-hidden>·</span>
             <span>{connectorName(charger)}</span>
+            <span aria-hidden>·</span>
+            <span>{currentMode(charger)}</span>
           </p>
-          <p className="sheet__charger-id muted">{charger.id}</p>
+          <p className="sheet__charger-id muted">
+            {charger.id}
+            {charger.chargerType ? ` · Protocole ${charger.chargerType}` : ''}
+          </p>
           <p className="sheet__prices">
             <span>
               <abbr title="Heures pleines">HP</abbr> <span>{formatMoney(station.peakPricePerKwh)}/kWh</span>
@@ -204,32 +190,47 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
             <span>
               <abbr title="Heures creuses">HC</abbr> <span>{formatMoney(station.offPeakPricePerKwh)}/kWh</span>
             </span>
+            {station.idleFeePerMinute != null && (
+              <>
+                <span className="sheet__sep" aria-hidden />
+                <span>Occ. {formatMoney(station.idleFeePerMinute)}/min</span>
+              </>
+            )}
           </p>
         </div>
 
-        {driver?.id && (
-          <p className={`sheet__badge ${refused ? 'sheet__badge--refused' : ''}`}>
-            <BadgeCheck size={18} strokeWidth={ICON_STROKE} aria-hidden />
-            <span className="sheet__badge-label">Votre badge :</span>
-            <span className="sheet__badge-id">{driver.badgeId}</span>
-            <span className="sheet__badge-check" aria-label={refused ? 'refusé' : 'badge du compte'}>
-              {refused ? <X size={14} strokeWidth={3} /> : <Check size={14} strokeWidth={3} />}
-            </span>
-          </p>
-        )}
+        <p className={`sheet__badge ${refused ? 'sheet__badge--refused' : ''}`}>
+          <BadgeCheck size={18} strokeWidth={ICON_STROKE} aria-hidden />
+          <span className="sheet__badge-label">
+            Tarif actif ({tariff.code}) · {driver?.badgeId ? <>Badge <span>{driver.badgeId}</span></> : 'Accès direct'}
+          </span>
+          <span className="sheet__badge-check" aria-label={refused ? 'refusé' : 'prêt'}>
+            {refused ? <X size={14} strokeWidth={3} /> : <Check size={14} strokeWidth={3} />}
+          </span>
+        </p>
 
         <button
           ref={startButton}
           type="button"
           className="btn btn--primary btn--block sheet__start"
           onClick={() => start(charger.id ?? '')}
-          disabled={missingAccount || busyKey !== null || pending != null || kind === 'charger' || kind === 'badge'}
+          disabled={busyKey !== null || pending != null || kind === 'charger' || kind === 'badge'}
         >
           {starting ? 'Démarrage…' : 'Démarrer la charge'}
         </button>
 
-        {state ? <div className="sheet__state">{state}</div> : (
-          <p className="sheet__note">Sans réservation : la borne vérifie votre badge, puis la charge démarre.</p>
+        <Link
+          to={`/reservations?station=${station.id}&charger=${encodeURIComponent(charger.id ?? '')}`}
+          className="btn btn--outline btn--block"
+          onClick={onClose}
+        >
+          <CalendarDays size={16} strokeWidth={ICON_STROKE} aria-hidden /> Réserver cette borne pour plus tard
+        </Link>
+
+        {state ? (
+          <div className="sheet__state">{state}</div>
+        ) : (
+          <p className="sheet__note">Accès immédiat sans compte : démarrez la charge et suivez la puissance en direct.</p>
         )}
       </section>
     </div>

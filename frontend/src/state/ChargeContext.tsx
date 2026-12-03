@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ApiError } from '../api/client'
 import { voltpark, type Invoice, type Reservation, type Session, type Station } from '../api/voltpark'
 import { useLiveSession, type LiveView } from '../lib/useLiveSession'
 import { useDriver } from './DriverContext'
@@ -9,10 +10,8 @@ const SLOW_POLL_MS = 20_000
 const CHANNEL = 'voltpark'
 
 /**
- * Etat partage par toutes les pages : la charge en cours (ACTIVE ou PENDING_START) du conducteur,
- * ses reservations et factures, et les stations. Recharge au demarrage, apres chaque action,
- * a intervalle regulier, au retour sur l'onglet, et quand un autre onglet signale un changement
- * (BroadcastChannel) : un rafraichissement, le bouton retour ou un second onglet restent coherents.
+ * Etat partage par toutes les pages : stations, bornes, charge en cours (ACTIVE ou PENDING_START),
+ * reservations et factures. Charge directement sans authentification requise.
  */
 interface ChargeState {
   /** charge en cours ou en attente de demarrage, sinon null */
@@ -22,6 +21,7 @@ interface ChargeState {
   invoices: Invoice[]
   stations: Station[]
   loaded: boolean
+  stationsError: ApiError | null
   /** mesures en direct ; la puissance ne depasse jamais la puissance max de la borne */
   live: LiveView
   /** recharge tout ; a appeler apres une action (demarrage, arret, reservation...) */
@@ -36,38 +36,50 @@ function byStartDesc(a: Session, b: Session) {
 }
 
 export function ChargeProvider({ children }: { children: ReactNode }) {
-  const { driver } = useDriver()
-  const driverId = driver?.id
-  const [data, setData] = useState<{ driverId?: number; sessions: Session[]; reservations: Reservation[]; invoices: Invoice[] }>({
+  const { selectedId } = useDriver()
+  const [data, setData] = useState<{ sessions: Session[]; reservations: Reservation[]; invoices: Invoice[] }>({
     sessions: [],
     reservations: [],
     invoices: [],
   })
   const [stations, setStations] = useState<Station[]>([])
+  const [stationsError, setStationsError] = useState<ApiError | null>(null)
   const [loaded, setLoaded] = useState(false)
   const channel = useRef<BroadcastChannel | null>(null)
 
   const load = useCallback(async () => {
-    const [stationList, personal] = await Promise.all([
-      voltpark.stations().catch(() => null),
-      driverId
-        ? Promise.all([voltpark.sessions(driverId), voltpark.reservations(driverId), voltpark.invoices(driverId)]).catch(() => null)
-        : Promise.resolve(null),
+    const [stationResult, activityResult] = await Promise.all([
+      voltpark
+        .stations()
+        .then((list) => ({ ok: true as const, list }))
+        .catch((err: unknown) => ({
+          ok: false as const,
+          error: err instanceof ApiError ? err : new ApiError(0, String(err)),
+        })),
+      selectedId == null
+        ? Promise.resolve([[], [], []] as [Session[], Reservation[], Invoice[]])
+        : Promise.all([voltpark.sessions(selectedId), voltpark.reservations(selectedId), voltpark.invoices(selectedId)]).catch(() => null),
     ])
-    if (stationList) setStations(stationList)
-    if (personal) {
-      const [sessions, reservations, invoices] = personal
-      setData({ driverId, sessions: [...sessions].sort(byStartDesc), reservations, invoices })
+
+    if (stationResult.ok) {
+      setStations(stationResult.list)
+      setStationsError(null)
+    } else {
+      setStationsError(stationResult.error)
+    }
+
+    if (activityResult) {
+      const [sessions, reservations, invoices] = activityResult
+      setData({ sessions: [...sessions].sort(byStartDesc), reservations, invoices })
     }
     setLoaded(true)
-  }, [driverId])
+  }, [selectedId])
 
   const refresh = useCallback(async () => {
     await load()
     channel.current?.postMessage('changed')
   }, [load])
 
-  // premier chargement et changement de conducteur
   useEffect(() => {
     void load()
   }, [load])
@@ -84,8 +96,10 @@ export function ChargeProvider({ children }: { children: ReactNode }) {
     }
   }, [load])
 
-  const mine = data.driverId === driverId ? data : { sessions: [], reservations: [], invoices: [] }
-  const current = mine.sessions.find((s) => s.status === 'ACTIVE') ?? mine.sessions.find((s) => s.status === 'PENDING_START') ?? null
+  const current =
+    data.sessions.find((s) => s.status === 'ACTIVE') ??
+    data.sessions.find((s) => s.status === 'PENDING_START') ??
+    null
 
   // rafraichissement regulier et au retour sur l'onglet
   useEffect(() => {
@@ -110,8 +124,6 @@ export function ChargeProvider({ children }: { children: ReactNode }) {
     [stations],
   )
 
-  // filet de securite : le simulateur respecte deja la puissance de la borne (maxPowerKw transmis par
-  // charger-gateway-service), l'affichage ne la depasse jamais quoi qu'il arrive
   const maxKw = stationOf(current?.chargerId)?.chargers?.find((c) => c.id === current?.chargerId)?.maxPowerKw
   const live = useMemo<LiveView>(() => {
     if (!maxKw) return rawLive
@@ -126,16 +138,17 @@ export function ChargeProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ChargeState>(
     () => ({
       current,
-      sessions: mine.sessions,
-      reservations: mine.reservations,
-      invoices: mine.invoices,
+      sessions: data.sessions,
+      reservations: data.reservations,
+      invoices: data.invoices,
       stations,
       loaded,
+      stationsError,
       live,
       refresh,
       stationOf,
     }),
-    [current, mine.sessions, mine.reservations, mine.invoices, stations, loaded, live, refresh, stationOf],
+    [current, data.sessions, data.reservations, data.invoices, stations, loaded, stationsError, live, refresh, stationOf],
   )
 
   return <ChargeContext.Provider value={value}>{children}</ChargeContext.Provider>

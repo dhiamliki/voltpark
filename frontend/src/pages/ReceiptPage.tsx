@@ -136,7 +136,7 @@ export function ReceiptPage() {
               <FileText size={16} strokeWidth={ICON_STROKE} aria-hidden /> Voir la facture
             </Link>
           )}
-          <Link to="/" className="btn btn--outline btn--block">
+          <Link to="/carte" className="btn btn--outline btn--block">
             Retour à la carte
           </Link>
         </div>

@@ -1,23 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link } from 'react-router'
 import { Bell, FileWarning, Hourglass } from 'lucide-react'
-import { voltpark } from '../api/voltpark'
 import { formatDateTime } from '../lib/format'
-import { useLoad } from '../lib/useLoad'
-import { useDriver } from '../state/DriverContext'
+import { useCharge } from '../state/ChargeContext'
 import { ICON_STROKE } from './ui'
 
 /**
- * Notifications du conducteur : sessions en attente de demarrage et factures en attente
- * des mesures d'energie. Recalculees a chaque changement de page.
+ * Notifications de la plateforme : sessions en attente de demarrage et factures en attente
+ * des mesures d'energie.
  */
 export function NotificationBell() {
-  const { driver } = useDriver()
-  const location = useLocation()
-  const driverId = driver?.id
-  const key = `${driverId}-${location.pathname}`
-  const sessions = useLoad(driverId ? () => voltpark.sessions(driverId) : null, `bell-sessions-${key}`)
-  const invoices = useLoad(driverId ? () => voltpark.invoices(driverId) : null, `bell-invoices-${key}`)
+  const { sessions, invoices } = useCharge()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -28,8 +21,8 @@ export function NotificationBell() {
     return () => document.removeEventListener('mousedown', close)
   }, [open])
 
-  const pendingStarts = (sessions.data ?? []).filter((s) => s.status === 'PENDING_START')
-  const pendingInvoices = (invoices.data ?? []).filter((i) => i.status === 'PENDING_ENERGY')
+  const pendingStarts = sessions.filter((s) => s.status === 'PENDING_START')
+  const pendingInvoices = invoices.filter((i) => i.status === 'PENDING_ENERGY')
   const count = pendingStarts.length + pendingInvoices.length
 
   return (

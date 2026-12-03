@@ -6,13 +6,12 @@ import { readStorage, writeStorage } from '../lib/storage'
 const STORAGE_KEY = 'voltpark.driverId'
 
 /**
- * Conducteur courant : le compte est cree ou connecte depuis la page d'accueil ou les parametres
- * et retenu dans localStorage.
+ * Conducteur choisi pour les opérations d'écriture (démarrage de session, réservation).
+ * La consultation des stations reste accessible sans compte.
  */
 interface DriverState {
   drivers: Driver[]
   driver: Driver | null
-  /** compte choisi (retenu dans localStorage), meme si la liste des conducteurs charge encore */
   selectedId: number | null
   loading: boolean
   error: ApiError | null
@@ -43,6 +42,11 @@ export function DriverProvider({ children }: { children: ReactNode }) {
         if (!active) return
         setDrivers(list)
         setError(null)
+        setDriverId((current) => {
+          if (current != null && list.some((d) => d.id === current)) return current
+          writeStorage(STORAGE_KEY, null)
+          return null
+        })
       })
       .catch((e: unknown) => active && setError(e instanceof ApiError ? e : new ApiError(0, String(e))))
       .finally(() => active && setLoading(false))
@@ -51,7 +55,6 @@ export function DriverProvider({ children }: { children: ReactNode }) {
     }
   }, [version])
 
-  // un autre onglet change de compte : celui-ci suit
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === STORAGE_KEY) setDriverId(storedDriverId())
@@ -75,11 +78,19 @@ export function DriverProvider({ children }: { children: ReactNode }) {
     [selectDriver],
   )
 
+  const resolvedDriver = useMemo(() => {
+    if (driverId != null) {
+      const found = drivers.find((d) => d.id === driverId)
+      if (found) return found
+    }
+    return null
+  }, [drivers, driverId])
+
   const value = useMemo<DriverState>(
     () => ({
       drivers,
-      driver: drivers.find((d) => d.id === driverId) ?? null,
-      selectedId: driverId,
+      driver: resolvedDriver,
+      selectedId: resolvedDriver?.id ?? driverId,
       loading,
       error,
       selectDriver,
@@ -89,7 +100,7 @@ export function DriverProvider({ children }: { children: ReactNode }) {
         setVersion((v) => v + 1)
       },
     }),
-    [drivers, driverId, loading, error, selectDriver, createDriver],
+    [drivers, resolvedDriver, driverId, loading, error, selectDriver, createDriver],
   )
 
   return <DriverContext.Provider value={value}>{children}</DriverContext.Provider>

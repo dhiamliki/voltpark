@@ -19,7 +19,7 @@ function NotFound() {
         title="Page introuvable"
         text="Cette adresse ne correspond à aucune page."
         action={
-          <Link to="/" className="btn btn--primary">
+          <Link to="/carte" className="btn btn--primary">
             Retour à la carte
           </Link>
         }
@@ -31,6 +31,7 @@ function NotFound() {
 export function App() {
   return (
     <Routes>
+      <Route index element={<WelcomePage section="home" />} />
       <Route path="accueil" element={<WelcomePage section="home" />} />
       <Route path="about" element={<WelcomePage section="about" />} />
       <Route path="a-propos" element={<Navigate to="/about" replace />} />
@@ -40,7 +41,6 @@ export function App() {
       <Route path="contact" element={<WelcomePage section="contact" />} />
 
       <Route element={<Layout />}>
-        <Route index element={<MapPage />} />
         <Route path="carte" element={<MapPage />} />
         <Route path="charge" element={<ChargePage />} />
         <Route path="charge/terminee/:sessionId" element={<ReceiptPage />} />

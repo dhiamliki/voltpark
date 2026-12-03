@@ -179,7 +179,7 @@ function InvoicesTab({ sessions, invoices, stationOf }: { sessions: Session[]; i
           title="Aucune facture pour l’instant"
           text="Une facture est créée à la fin de chaque charge."
           action={
-            <Link to="/" className="btn btn--primary">
+            <Link to="/carte" className="btn btn--primary">
               Trouver une borne
             </Link>
           }

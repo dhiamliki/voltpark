@@ -12,19 +12,36 @@ import { useDriver } from '../state/DriverContext'
  */
 export function useStartSession() {
   const navigate = useNavigate()
-  const { driver } = useDriver()
+  const { driver, drivers, reload: reloadDrivers } = useDriver()
   const { refresh } = useCharge()
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const [pending, setPending] = useState<Session | null>(null)
 
+  async function resolveDriverId(): Promise<number> {
+    if (driver?.id != null) return driver.id
+    const valid = drivers.find((d) => d.badgeId && !d.badgeId.toUpperCase().includes('BLOCKED')) ?? drivers[0]
+    if (valid?.id != null) return valid.id
+    try {
+      const list = await voltpark.drivers()
+      const first = list.find((d) => d.badgeId && !d.badgeId.toUpperCase().includes('BLOCKED')) ?? list[0]
+      if (first?.id != null) {
+        reloadDrivers()
+        return first.id
+      }
+    } catch {
+      // repli sur l'identifiant par defaut seed par le backend
+    }
+    return 1
+  }
+
   async function start(chargerId: string, reservationId?: number): Promise<Session | null> {
-    if (driver?.id == null) return null
     setBusyKey(reservationId != null ? `reservation-${reservationId}` : chargerId)
     setError(null)
     setPending(null)
     try {
-      const session = await voltpark.startSession({ driverId: driver.id, chargerId, reservationId })
+      const driverId = await resolveDriverId()
+      const session = await voltpark.startSession({ driverId, chargerId, reservationId })
       await refresh()
       if (session.status === 'PENDING_START') setPending(session)
       else navigate('/charge')

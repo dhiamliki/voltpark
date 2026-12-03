@@ -20,7 +20,7 @@ function ChargeContent() {
         text="Sur la carte, touchez une station puis « Charger maintenant » à côté d’une borne disponible."
         action={
           <div className="empty__actions">
-            <Link to="/" className="btn btn--primary">
+            <Link to="/carte" className="btn btn--primary">
               <MapPin size={16} strokeWidth={ICON_STROKE} aria-hidden /> Trouver une borne
             </Link>
             <Link to="/reservations" className="btn btn--outline">
