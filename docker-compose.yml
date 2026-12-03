@@ -215,6 +215,43 @@ services:
     networks:
       - voltpark-net
 
+  admin-service:
+    build: ./admin-service
+    container_name: admin-service
+    environment:
+      SERVER_PORT: 8090
+      SESSION_SERVICE_URL: ${SESSION_SERVICE_URL:-http://session-service:8081/api/v1}
+      ADMIN_CORS_ORIGIN: ${ADMIN_CORS_ORIGIN:-http://localhost:3001}
+    ports:
+      - "${ADMIN_SERVICE_HOST_PORT:-8090}:8090"
+    depends_on:
+      session-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8090/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - voltpark-net
+
+  admin-frontend:
+    build: ./admin-frontend
+    container_name: admin-frontend
+    ports:
+      - "${ADMIN_FRONTEND_HOST_PORT:-3001}:3001"
+    depends_on:
+      admin-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/ > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - voltpark-net
+
 volumes:
   session-db-data:
   charger-db-data:

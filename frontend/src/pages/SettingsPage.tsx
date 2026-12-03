@@ -135,41 +135,7 @@ export function SettingsPage() {
             </section>
           </>
         )}
-        <section className="card card--padded" aria-labelledby="platform-status-title">
-          <div className="settings__head">
-            <h2 className="card__title" id="platform-status-title">
-              <Server size={20} strokeWidth={ICON_STROKE} aria-hidden /> État de la plateforme
-            </h2>
-            <Pill tone={stationsError ? 'danger' : 'success'} dot>
-              {stationsError ? 'Hors ligne' : 'Connectée'}
-            </Pill>
-          </div>
-          <dl className="facts">
-            <div>
-              <dt>Passerelle API</dt>
-              <dd>{API_BASE_URL}</dd>
-            </div>
-            <div>
-              <dt>Stations actives</dt>
-              <dd>{stations.length} stations</dd>
-            </div>
-            <div>
-              <dt>Bornes disponibles</dt>
-              <dd>
-                {totals.available} / {totals.total} bornes libres
-              </dd>
-            </div>
-            <div>
-              <dt>Accélération simulateur</dt>
-              <dd>×{SIMULATION_FACTOR} (1 s réelle = {SIMULATION_FACTOR} s simulées)</dd>
-            </div>
-          </dl>
-          <div className="form__actions">
-            <button type="button" className="btn btn--outline btn--small" onClick={() => void refresh()}>
-              Actualiser les données
-            </button>
-          </div>
-        </section>
+      
 
         <section className="card card--padded" aria-labelledby="tariff-config-title">
           <h2 className="card__title" id="tariff-config-title">
@@ -225,12 +191,7 @@ export function SettingsPage() {
                 <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
               </Link>
             </li>
-            <li>
-              <Link to="/accueil" className="settings__link">
-                <Globe size={18} strokeWidth={ICON_STROKE} aria-hidden /> Présentation du projet
-                <ChevronRight size={18} strokeWidth={ICON_STROKE} aria-hidden />
-              </Link>
-            </li>
+          
           </ul>
         </section>
       </div>
