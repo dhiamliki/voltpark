@@ -23,13 +23,11 @@ function renderApp(path = '/') {
 }
 
 describe('parcours', () => {
-  it('first visit shows the landing page without demo accounts and navigates between sections', async () => {
+  it('first visit shows the landing page and navigates between sections', async () => {
     mockApi()
     renderApp('/')
 
     expect(screen.getByRole('heading', { name: 'Bienvenue sur VoltPark' })).toBeInTheDocument()
-    expect(screen.queryByText(/Comptes de démonstration/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/Nour Chaabane/)).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('link', { name: 'À propos' }))
     expect(await screen.findByRole('heading', { name: /partenaire de recharge électrique en Tunisie/i })).toBeInTheDocument()
@@ -42,6 +40,20 @@ describe('parcours', () => {
 
     await userEvent.click(screen.getByRole('link', { name: 'Contact' }))
     expect(await screen.findByRole('heading', { name: /Contacter le service VoltPark/i })).toBeInTheDocument()
+  })
+
+  it('the welcome page shows the demo accounts with their kind of refusal', async () => {
+    mockApi()
+    renderApp('/')
+
+    expect(await screen.findByRole('button', { name: /Nour Chaabane.*compte bloqué/ })).toBeInTheDocument()
+    expect(screen.queryByText('Conducteur Ordinaire')).not.toBeInTheDocument()
+    const sami = screen.getByRole('button', { name: /Sami Riahi/ })
+    expect(sami).toHaveTextContent('Compte démo · badge révoqué sur la borne')
+
+    await userEvent.click(sami)
+    expect(localStorage.getItem('voltpark.driverId')).toBe('5')
+    expect(await screen.findAllByRole('link', { name: /Réservations/ })).not.toHaveLength(0)
   })
 
   it('entering the map without an account does not select a demo account and blocks reservations', async () => {

@@ -144,7 +144,7 @@ class ChargerTransactionTest {
     }
 
     @Test
-    void wsdlContainsOnlyTheThreeRealOperations() throws Exception {
+    void wsdlContainsOnlyTheRealOperations() throws Exception {
         StringResult xml = new StringResult();
         TransformerFactory.newInstance().newTransformer().transform(wsdl.getSource(), xml);
 
@@ -153,7 +153,7 @@ class ChargerTransactionTest {
         while (matcher.find()) {
             operations.add(matcher.group(1));
         }
-        assertThat(operations).containsExactly("GetChargerStatus", "RemoteStartTransaction", "RemoteStopTransaction");
+        assertThat(operations).containsExactly("GetChargerStatus", "RegisterBadge", "RemoteStartTransaction", "RemoteStopTransaction");
         // les details de faute restent decrits dans le schema du WSDL
         assertThat(xml.toString()).contains("BadgeRefusedDetail", "ChargerNotFoundDetail",
                 "ChargerOccupiedDetail", "InvalidTransactionDetail");

@@ -5,6 +5,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,11 +22,15 @@ import org.springframework.ws.soap.client.SoapFaultClientException;
 import org.springframework.ws.soap.saaj.SaajSoapMessageFactory;
 import org.springframework.xml.transform.StringSource;
 import tn.voltpark.session.api.error.ChargerFaultException;
+import tn.voltpark.session.client.soap.model.RegisterBadgeRequest;
+import tn.voltpark.session.client.soap.model.RegisterBadgeResponse;
 import tn.voltpark.session.client.soap.model.RemoteStartStopStatus;
 import tn.voltpark.session.client.soap.model.RemoteStartTransactionResponse;
 import tn.voltpark.session.domain.model.Charger;
+import tn.voltpark.session.domain.model.Driver;
 import tn.voltpark.session.repository.ChargerRepository;
 import tn.voltpark.session.repository.ChargingSessionRepository;
+import tn.voltpark.session.repository.DriverRepository;
 import tn.voltpark.session.support.FakeEnergyServer;
 
 import javax.xml.transform.TransformerFactory;
@@ -76,6 +81,9 @@ class ChargerSoapResilienceTest {
 
     @Autowired
     private ChargingSessionRepository sessionRepository;
+
+    @Autowired
+    private DriverRepository driverRepository;
 
     @MockBean
     private WebServiceTemplate webServiceTemplate;
@@ -188,12 +196,16 @@ class ChargerSoapResilienceTest {
     @Test
     void refusedBadgeGives403WithoutPendingSessionNorOpenCircuit() throws Exception {
         when(webServiceTemplate.marshalSendAndReceive(any()))
-                .thenThrow(soapFault("BadgeRefusedDetail", "BADGE_REFUSED", "Badge refusé: TAG-001"));
+                .thenThrow(soapFault("BadgeRefusedDetail", "BADGE_REFUSED", "Badge refusé: TAG-005 (Badge désactivé ou bloqué)"));
+        // Sami Riahi : compte actif ici, badge revoque sur les bornes
+        Driver sami = driverRepository.findByBadgeId("TAG-005").orElseThrow();
+        assertThat(sami.isBlocked()).isFalse();
+        assertThat(sami.isBadgeActive()).isTrue();
         long sessionsBefore = sessionRepository.count();
 
         for (int i = 0; i < 3; i++) {
             mvc.perform(post("/api/v1/sessions").contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"driverId\":1,\"chargerId\":\"CP-460375-1\"}"))
+                            .content("{\"driverId\":" + sami.getId() + ",\"chargerId\":\"CP-460375-1\"}"))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.errorCode").value("BADGE_REFUSED"));
         }
@@ -204,6 +216,45 @@ class ChargerSoapResilienceTest {
         assertThat(circuit.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
         assertThat(chargerRepository.findById("CP-460375-1").orElseThrow().getStatus())
                 .isEqualTo(Charger.ChargerStatus.AVAILABLE);
+    }
+
+    @Test
+    void newDriverBadgeIsRegisteredOnTheChargers() throws Exception {
+        RegisterBadgeResponse registered = new RegisterBadgeResponse();
+        registered.setActive(true);
+        when(webServiceTemplate.marshalSendAndReceive(any())).thenReturn(registered);
+
+        String body = mvc.perform(post("/api/v1/drivers").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Nouveau\",\"email\":\"registered@voltpark.tn\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        ArgumentCaptor<Object> sent = ArgumentCaptor.forClass(Object.class);
+        verify(webServiceTemplate, times(1)).marshalSendAndReceive(sent.capture());
+        assertThat(sent.getValue()).isInstanceOfSatisfying(RegisterBadgeRequest.class, request ->
+                assertThat(request.getIdTag()).isEqualTo(readBadge(body)));
+    }
+
+    @Test
+    void driverIsNotCreatedWhenItsBadgeCannotBeRegistered() throws Exception {
+        when(webServiceTemplate.marshalSendAndReceive(any()))
+                .thenThrow(new WebServiceIOException("Connection refused"));
+
+        mvc.perform(post("/api/v1/drivers").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Nouveau\",\"email\":\"not-created@voltpark.tn\"}"))
+                .andExpect(status().isBadGateway());
+
+        // enregistrement idempotent : il est reessaye (2 essais dans le profil de test), puis annule
+        verify(webServiceTemplate, times(2)).marshalSendAndReceive(any());
+        assertThat(driverRepository.existsByEmail("not-created@voltpark.tn")).isFalse();
+    }
+
+    private String readBadge(String body) {
+        try {
+            return json.readTree(body).get("badgeId").asText();
+        } catch (IOException e) {
+            throw new AssertionError(e);
+        }
     }
 
     @Test

@@ -7,13 +7,17 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.ws.test.server.MockWebServiceClient;
+import org.springframework.ws.test.server.ResponseActions;
 import org.springframework.xml.transform.StringSource;
+import tn.voltpark.charger.config.DataInitializer;
 import tn.voltpark.charger.model.AuthorizedBadge;
 import tn.voltpark.charger.model.ChargerStation;
 import tn.voltpark.charger.repository.AuthorizedBadgeRepository;
 import tn.voltpark.charger.repository.ChargerStationRepository;
 import tn.voltpark.charger.ws.ChargerStatus;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.ws.test.server.RequestCreators.withPayload;
 import static org.springframework.ws.test.server.ResponseMatchers.*;
 
@@ -30,6 +34,9 @@ public class ChargerSoapIntegrationTest {
     @Autowired
     private AuthorizedBadgeRepository badgeRepository;
 
+    @Autowired
+    private DataInitializer dataInitializer;
+
     private MockWebServiceClient client;
 
     @BeforeEach
@@ -40,7 +47,6 @@ public class ChargerSoapIntegrationTest {
         badgeRepository.deleteAll();
 
         chargerRepository.save(new ChargerStation("CP-460375-1", ChargerStatus.AVAILABLE));
-        chargerRepository.save(new ChargerStation("CP-OTHER-STATION-1", ChargerStatus.AVAILABLE));
         ChargerStation occupied = new ChargerStation("CP-TUN-OCCUPIED", ChargerStatus.OCCUPIED);
         occupied.setCurrentTransactionId(9999);
         occupied.setCurrentIdTag("TAG-OCC");
@@ -51,9 +57,36 @@ public class ChargerSoapIntegrationTest {
     }
 
     @Test
-    public void generatedTagsAreAcceptedAtDifferentChargersWithoutWhitelistEntries() {
-        assertGeneratedTagAccepted("TAG-000", "CP-460375-1");
-        assertGeneratedTagAccepted("TAG-999", "CP-OTHER-STATION-1");
+    public void generatedTagIsRefusedUntilItIsRegistered() {
+        // le format TAG-### ne suffit pas : le badge doit etre dans charger-db
+        assertBadgeRefused("TAG-999");
+
+        registerBadge("TAG-999").andExpect(noFault())
+                .andExpect(xpath("//ns2:active", namespaces()).evaluatesTo("true"));
+        // deuxieme appel (nouvel essai de session-service) : meme reponse, pas de doublon
+        registerBadge("TAG-999").andExpect(noFault());
+
+        start("TAG-999").andExpect(noFault())
+                .andExpect(xpath("//ns2:status", namespaces()).evaluatesTo("ACCEPTED"));
+    }
+
+    @Test
+    public void registeringARevokedBadgeDoesNotReactivateIt() {
+        registerBadge("TAG-BLOCKED").andExpect(noFault())
+                .andExpect(xpath("//ns2:active", namespaces()).evaluatesTo("false"));
+        assertBadgeRefused("TAG-BLOCKED");
+    }
+
+    @Test
+    public void demoBadgesAreSeededWithSamiRevoked() {
+        badgeRepository.deleteAll();
+        dataInitializer.run();
+        dataInitializer.run();
+
+        assertThat(badgeRepository.findAll()).extracting(AuthorizedBadge::getIdTag, AuthorizedBadge::isActive)
+                .containsExactlyInAnyOrder(tuple("TAG-001", true), tuple("TAG-002", true), tuple("TAG-003", true),
+                        tuple("TAG-004", true), tuple("TAG-005", false));
+        assertBadgeRefused("TAG-005");
     }
 
     @Test
@@ -120,18 +153,29 @@ public class ChargerSoapIntegrationTest {
                 .andExpect(xpath("//ns2:BadgeRefusedDetail/ns2:idTag", namespaces()).evaluatesTo("TAG-BLOCKED"));
     }
 
-    private void assertGeneratedTagAccepted(String tag, String chargerId) {
-        String request = """
+    private ResponseActions start(String tag) {
+        return client.sendRequest(withPayload(new StringSource("""
                 <ns2:RemoteStartTransactionRequest xmlns:ns2="http://voltpark.tn/charger/ws">
-                    <ns2:chargerId>%s</ns2:chargerId>
+                    <ns2:chargerId>CP-460375-1</ns2:chargerId>
                     <ns2:connectorId>1</ns2:connectorId>
                     <ns2:idTag>%s</ns2:idTag>
                 </ns2:RemoteStartTransactionRequest>
-                """.formatted(chargerId, tag);
+                """.formatted(tag))));
+    }
 
-        client.sendRequest(withPayload(new StringSource(request)))
-                .andExpect(noFault())
-                .andExpect(xpath("//ns2:status", namespaces()).evaluatesTo("ACCEPTED"));
+    private ResponseActions registerBadge(String tag) {
+        return client.sendRequest(withPayload(new StringSource("""
+                <ns2:RegisterBadgeRequest xmlns:ns2="http://voltpark.tn/charger/ws">
+                    <ns2:idTag>%s</ns2:idTag>
+                    <ns2:driverId>driver-9</ns2:driverId>
+                </ns2:RegisterBadgeRequest>
+                """.formatted(tag))));
+    }
+
+    private void assertBadgeRefused(String tag) {
+        start(tag).andExpect(clientOrSenderFault())
+                .andExpect(xpath("//ns2:BadgeRefusedDetail/ns2:errorCode", namespaces()).evaluatesTo("BADGE_REFUSED"))
+                .andExpect(xpath("//ns2:BadgeRefusedDetail/ns2:idTag", namespaces()).evaluatesTo(tag));
     }
 
     @Test

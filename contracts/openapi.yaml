@@ -52,6 +52,9 @@ paths:
     post:
       tags: [Drivers]
       summary: Enregistre un nouveau conducteur
+      description: >
+        Le badge TAG-### est genere, puis enregistre aupres des bornes (SOAP RegisterBadge) : elles
+        n'acceptent que les badges connus. Passerelle injoignable : 502, le conducteur n'est pas cree.
       requestBody:
         required: true
         content:
@@ -71,7 +74,13 @@ paths:
         '400':
           $ref: '#/components/responses/ProblemDetail400'
         '409':
-          description: Email ou badge deja utilise
+          description: Email deja utilise
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '502':
+          description: Passerelle SOAP injoignable, conducteur non cree
           content:
             application/problem+json:
               schema:

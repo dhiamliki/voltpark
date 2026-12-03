@@ -35,7 +35,7 @@ describe('ProblemDetail -> ApiError', () => {
         type: 'https://voltpark.tn/errors/charger-fault',
         title: 'Demarrage refuse par la borne (SOAP Fault)',
         status: 403,
-        detail: 'Badge refuse: TAG-BLOCKED (Badge desactive ou bloque)',
+        detail: 'Badge refuse: TAG-005 (Badge desactive ou bloque)',
         errorCode: 'BADGE_REFUSED',
       }),
     )

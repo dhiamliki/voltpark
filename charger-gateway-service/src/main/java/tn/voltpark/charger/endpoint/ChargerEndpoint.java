@@ -35,4 +35,10 @@ public class ChargerEndpoint {
     public GetChargerStatusResponse getChargerStatus(@RequestPayload GetChargerStatusRequest request) {
         return service.getStatus(request);
     }
+
+    @PayloadRoot(namespace = NAMESPACE_URI, localPart = "RegisterBadgeRequest")
+    @ResponsePayload
+    public RegisterBadgeResponse registerBadge(@RequestPayload RegisterBadgeRequest request) {
+        return service.registerBadge(request);
+    }
 }

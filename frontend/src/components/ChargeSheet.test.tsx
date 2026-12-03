@@ -93,8 +93,24 @@ describe('ChargeSheet (Charger maintenant)', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Démarrer la charge/ }))
 
-    expect(await screen.findByText('Badge refusé')).toBeInTheDocument()
+    expect(await screen.findByText('Badge refusé par la borne')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Changer de badge dans Paramètres' })).toHaveAttribute('href', '/parametres')
+  })
+
+  it('an account blocked by the administration is not shown as a refused badge', async () => {
+    mockApi((url, method) =>
+      method === 'POST' && url.endsWith('/sessions')
+        ? json({ type: 'https://voltpark.tn/errors/driver-access-denied', status: 403, detail: 'Ce conducteur est bloqué', errorCode: 'DRIVER_BLOCKED' }, 403)
+        : undefined,
+    )
+    renderSheet()
+    await screen.findByText('TAG-002')
+
+    await userEvent.click(screen.getByRole('button', { name: /Démarrer la charge/ }))
+
+    expect(await screen.findByText('Compte bloqué')).toBeInTheDocument()
+    expect(screen.queryByText(/Badge refusé/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Changer de compte dans Paramètres' })).toHaveAttribute('href', '/parametres')
   })
 
   it('PENDING_START stays in the sheet with Réessayer', async () => {

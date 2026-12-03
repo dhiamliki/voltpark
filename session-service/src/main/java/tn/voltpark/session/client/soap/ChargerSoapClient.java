@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.ws.client.core.WebServiceTemplate;
 import org.springframework.ws.soap.client.SoapFaultClientException;
+import tn.voltpark.session.api.error.ChargerCommunicationException;
 import tn.voltpark.session.api.error.ChargerFaultException;
 import tn.voltpark.session.client.soap.model.*;
 
@@ -89,6 +90,40 @@ public class ChargerSoapClient {
                 "Passerelle borne inaccessible (" + t.getClass().getSimpleName() + ": " + t.getMessage() + ") - session placee en PENDING_START",
                 true
         );
+    }
+
+    /**
+     * Enregistre le badge d'un nouveau conducteur aupres des bornes (RegisterBadge, idempotent : les
+     * nouveaux essais sont sans risque). Passerelle injoignable : ChargerCommunicationException (502).
+     */
+    @Retry(name = "chargerGateway", fallbackMethod = "fallbackRegisterBadge")
+    @CircuitBreaker(name = "chargerGateway")
+    public void registerBadge(String idTag, String driverId) {
+        log.info("Sending SOAP RegisterBadge: idTag={}, driverId={}", idTag, driverId);
+        RegisterBadgeRequest request = new RegisterBadgeRequest();
+        request.setIdTag(idTag);
+        request.setDriverId(driverId);
+        try {
+            RegisterBadgeResponse response = (RegisterBadgeResponse) webServiceTemplate.marshalSendAndReceive(request);
+            if (response == null || !response.isActive()) {
+                log.warn("Badge {} is not active on the chargers", idTag);
+            }
+        } catch (SoapFaultClientException e) {
+            ChargerFaultException business = ChargerFaultMapper.toBusinessException(e);
+            if (business == null) {
+                throw e; // faute Server : panne de la passerelle
+            }
+            throw business;
+        }
+    }
+
+    public void fallbackRegisterBadge(String idTag, String driverId, Throwable t) {
+        if (t instanceof ChargerFaultException business) {
+            throw business;
+        }
+        log.warn("SOAP RegisterBadge failed for badge {}: {}", idTag, t.getMessage());
+        throw new ChargerCommunicationException(
+                "Passerelle des bornes injoignable : le badge n'a pas pu être enregistré, le conducteur n'est pas créé", t);
     }
 
     public boolean remoteStopTransaction(String chargerId, int transactionId) {

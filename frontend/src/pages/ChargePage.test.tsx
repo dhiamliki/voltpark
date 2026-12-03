@@ -65,8 +65,7 @@ describe('Ma charge', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /Réessayer le démarrage/ }))
 
-    expect(await screen.findByText('Badge refusé')).toBeInTheDocument()
-    expect(screen.getByText(/Badge refusé par la borne\./)).toBeInTheDocument()
+    expect(await screen.findByText('Badge refusé par la borne')).toBeInTheDocument()
     expect(screen.getByText('Réf. abcdef12')).toBeInTheDocument()
     expect(calls(fetchMock, 'POST', '/sessions/pending-1/start-attempts')).toHaveLength(1)
   })

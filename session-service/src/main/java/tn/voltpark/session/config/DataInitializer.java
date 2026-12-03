@@ -132,6 +132,7 @@ public class DataInitializer implements CommandLineRunner {
             log.info("Preloaded default drivers in session-service");
         }
 
+        seedRevokedBadgeDriver();
         migrateLegacyBadgeIds();
 
         if (stationRepository.count() == 0) {
@@ -141,6 +142,16 @@ public class DataInitializer implements CommandLineRunner {
         if (sessionRepository.count() == 0 && invoiceRepository.count() == 0 && reservationRepository.count() == 0) {
             seedHistory();
             seedUpcomingReservations();
+        }
+    }
+
+    /**
+     * Sami Riahi : compte actif ici, mais badge revoque sur les bornes (inactif dans charger-db) :
+     * le demarrage donne la SOAP Fault BADGE_REFUSED. Ajoute aussi dans une base existante.
+     */
+    private void seedRevokedBadgeDriver() {
+        if (!driverRepository.existsByBadgeId("TAG-005") && !driverRepository.existsByEmail("sami.riahi@voltpark.tn")) {
+            driverRepository.save(new Driver("Sami Riahi", "sami.riahi@voltpark.tn", "TAG-005", "+216 24 555 666"));
         }
     }
 

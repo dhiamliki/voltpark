@@ -3,12 +3,22 @@ import type { ApiError } from '../api/client'
 import { useDriver } from '../state/DriverContext'
 import { Banner } from './ui'
 
-export type StartErrorKind = 'badge' | 'charger' | 'gateway' | 'other'
+export type StartErrorKind = 'account' | 'badge' | 'charger' | 'gateway' | 'other'
 
-/** Titre, conseil et type de refus au demarrage (403 badge refuse, 409 borne occupee ou reservee...). */
+/** Titre, conseil et type de refus au demarrage (403 compte bloque ou badge refuse, 409 borne occupee ou reservee...). */
 export function startErrorTitle(error: ApiError): { title: string; hint?: string; replaceMessage?: boolean; kind: StartErrorKind } {
+  // refus par session-service, avant d'appeler la borne
+  if (error.errorCode === 'DRIVER_BLOCKED' || error.errorCode === 'BADGE_DISABLED') {
+    return {
+      kind: 'account',
+      title: error.errorCode === 'DRIVER_BLOCKED' ? 'Compte bloqué' : 'Badge désactivé',
+      hint: 'L’administration a suspendu cet accès : la borne n’a pas été appelée. Contactez le service VoltPark.',
+      replaceMessage: true,
+    }
+  }
+  // refus par la borne (SOAP Fault BADGE_REFUSED)
   if (error.status === 403 || error.errorCode === 'BADGE_REFUSED') {
-    return { kind: 'badge', title: 'Badge refusé', hint: 'Ce badge n’est pas autorisé sur les bornes. Sélectionnez un autre badge dans Paramètres.' }
+    return { kind: 'badge', title: 'Badge refusé par la borne', replaceMessage: true, hint: 'Ce badge n’est pas autorisé sur les bornes. Sélectionnez un autre badge dans Paramètres.' }
   }
   if (error.errorCode === 'CHARGER_OCCUPIED') {
     return { kind: 'charger', title: 'Borne occupée', hint: 'Choisissez une autre borne de la station, ou une autre station.' }

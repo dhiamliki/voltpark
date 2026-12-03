@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
-import { voltpark, type Session } from '../api/voltpark'
+import { voltpark, type Driver, type Session } from '../api/voltpark'
 import { useCharge } from '../state/ChargeContext'
 import { useDriver } from '../state/DriverContext'
+
+/** Conducteur que session-service accepte (compte et badge actifs). */
+const canCharge = (d: Driver) => !d.blocked && d.badgeActive !== false
 
 /**
  * Demarre une charge (POST /sessions), tout de suite (sans reservation) ou depuis une reservation.
@@ -20,11 +23,11 @@ export function useStartSession() {
 
   async function resolveDriverId(): Promise<number> {
     if (driver?.id != null) return driver.id
-    const valid = drivers.find((d) => d.badgeId && !d.badgeId.toUpperCase().includes('BLOCKED')) ?? drivers[0]
+    const valid = drivers.find(canCharge) ?? drivers[0]
     if (valid?.id != null) return valid.id
     try {
       const list = await voltpark.drivers()
-      const first = list.find((d) => d.badgeId && !d.badgeId.toUpperCase().includes('BLOCKED')) ?? list[0]
+      const first = list.find(canCharge) ?? list[0]
       if (first?.id != null) {
         reloadDrivers()
         return first.id

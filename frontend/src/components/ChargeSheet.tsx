@@ -95,7 +95,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
         {ref}
       </StateRow>
     )
-  } else if (failure && kind === 'badge') {
+  } else if (failure && (kind === 'badge' || kind === 'account')) {
     state = (
       <StateRow
         tone="danger"
@@ -104,7 +104,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
         title={failure.title}
         action={
           <Link to="/parametres" className="link-button" onClick={onClose}>
-            Changer de badge dans Paramètres
+            {kind === 'account' ? 'Changer de compte dans Paramètres' : 'Changer de badge dans Paramètres'}
           </Link>
         }
       >
@@ -138,7 +138,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
     )
   }
 
-  const refused = kind === 'badge'
+  const refused = kind === 'badge' || kind === 'account'
 
   return (
     <div className="sheet-layer">
@@ -214,7 +214,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
           type="button"
           className="btn btn--primary btn--block sheet__start"
           onClick={() => start(charger.id ?? '')}
-          disabled={busyKey !== null || pending != null || kind === 'charger' || kind === 'badge'}
+          disabled={busyKey !== null || pending != null || kind === 'charger' || refused}
         >
           {starting ? 'Démarrage…' : 'Démarrer la charge'}
         </button>

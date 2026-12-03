@@ -33,7 +33,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** Enregistre un nouveau conducteur */
+        /**
+         * Enregistre un nouveau conducteur
+         * @description Le badge TAG-### est genere, puis enregistre aupres des bornes (SOAP RegisterBadge) : elles n'acceptent que les badges connus. Passerelle injoignable : 502, le conducteur n'est pas cree.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -58,8 +61,17 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["ProblemDetail400"];
-                /** @description Email ou badge deja utilise */
+                /** @description Email deja utilise */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                /** @description Passerelle SOAP injoignable, conducteur non cree */
+                502: {
                     headers: {
                         [name: string]: unknown;
                     };

@@ -20,6 +20,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react'
+import { DemoAccounts } from '../components/DemoAccounts'
 import { WelcomeScene } from '../components/Illustrations'
 import { Banner, ICON_STROKE, Pill } from '../components/ui'
 
@@ -92,6 +93,8 @@ export function HomeSection({ onEnterApp }: SectionProps) {
           </div>
         </div>
       </section>
+
+      <DemoAccounts />
 
       <section className="landing-quicknav" aria-label="Explorer VoltPark">
         <Link to="/about" className="card landing-quickcard">
