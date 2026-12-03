@@ -14,6 +14,8 @@ public record SessionResponse(
         Instant startedAt,
         Instant stoppedAt,
         Instant chargeCompletedAt,
+        Instant meteringStartedAt,
+        Instant meteringEndedAt,
         BigDecimal totalEnergyKwh,
         BigDecimal peakKwh,
         BigDecimal offPeakKwh,

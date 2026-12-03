@@ -1338,6 +1338,11 @@ components:
       properties:
         sessionId:
           type: string
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: premiere mesure de la session (timestamp - startedAt = duree mesuree)
         timestamp:
           type: string
           format: date-time
@@ -1383,6 +1388,16 @@ components:
           type: string
           format: date-time
           nullable: true
+        meteringStartedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: premiere mesure d'energie (null sans mesure)
+        meteringEndedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: derniere mesure d'energie (null sans mesure)
         totalEnergyKwh:
           type: number
         peakKwh:

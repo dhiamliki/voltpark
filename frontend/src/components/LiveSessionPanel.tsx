@@ -1,26 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Square, Timer } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { voltpark, type Session } from '../api/voltpark'
 import { connectorName, powerLabel } from '../lib/chargers'
 import { chargerLabel, formatDuration, formatKw, formatKwh, formatMoney, shortName } from '../lib/format'
-import { SIMULATION_FACTOR, SIMULATION_HINT, simulatedSeconds } from '../lib/simulation'
+import { SIMULATION_FACTOR, SIMULATION_HINT } from '../lib/simulation'
+import { meteredSeconds } from '../lib/stats'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { useCharge } from '../state/ChargeContext'
 import { ConfirmDialog } from './ConfirmDialog'
 import { PowerChart } from './PowerChart'
 import { ProgressRing } from './ProgressRing'
 import { ErrorBanner, ICON_STROKE, Pill, Qty } from './ui'
-
-function useRealElapsed(startedAt?: string) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  return startedAt ? Math.max(0, (now - new Date(startedAt).getTime()) / 1000) : 0
-}
 
 /** Pastille "Simulation x60" avec une info-bulle (survol et focus clavier). */
 export function SimulationChip() {
@@ -45,7 +37,8 @@ export function LiveSessionPanel({ session }: { session: Session }) {
   const navigate = useNavigate()
   const { live, stationOf, refresh } = useCharge()
   const { state, latest, points, times } = live
-  const realElapsed = useRealElapsed(session.startedAt)
+  // duree, energie, puissance et axe du temps : tous tires des mesures de la borne
+  const elapsed = meteredSeconds(latest?.startedAt, latest?.timestamp)
   const [confirming, setConfirming] = useState(false)
   const [stopping, setStopping] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
@@ -110,14 +103,14 @@ export function LiveSessionPanel({ session }: { session: Session }) {
               <Qty>{`${formatKwh(latest?.energyKwh)} kWh`}</Qty>
             </dd>
           </div>
-          <div title={`Temps réel écoulé : ${formatDuration(realElapsed)}`}>
+          <div>
             <dt>Durée</dt>
-            <dd>{formatDuration(simulatedSeconds(realElapsed))}</dd>
+            <dd>{formatDuration(elapsed)}</dd>
           </div>
         </dl>
       </div>
 
-      <PowerChart points={points} times={times} origin={session.startedAt ? new Date(session.startedAt).getTime() : undefined} />
+      <PowerChart points={points} times={times} origin={latest?.startedAt ? new Date(latest.startedAt).getTime() : undefined} />
 
       <div className="live__actions">
         <button type="button" className="btn btn--danger-outline live__stop" onClick={() => setConfirming(true)} disabled={stopping}>

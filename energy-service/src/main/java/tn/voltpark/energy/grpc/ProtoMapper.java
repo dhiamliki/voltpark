@@ -27,6 +27,7 @@ final class ProtoMapper {
     static SessionProgress toProto(SessionProgressView view) {
         return SessionProgress.newBuilder()
                 .setSessionId(view.sessionId())
+                .setStartedAt(toTimestamp(view.startedAt()))
                 .setTimestamp(toTimestamp(view.timestamp()))
                 .setPowerKw(view.powerKw())
                 .setEnergyKwh(view.energyKwh())

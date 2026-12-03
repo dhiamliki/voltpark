@@ -91,6 +91,7 @@ public class EnergyService {
         MeterReading latest = recent.get(0);
         return new SessionProgressView(
                 sessionId,
+                session.getStartedAt(),
                 latest.getTimestamp(),
                 latest.getPowerKw(),
                 latest.getEnergyKwh(),

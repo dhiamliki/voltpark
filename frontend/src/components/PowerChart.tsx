@@ -1,4 +1,5 @@
 import { formatKw } from '../lib/format'
+import { simulatedSeconds } from '../lib/simulation'
 
 const WIDTH = 600
 const HEIGHT = 160
@@ -42,7 +43,7 @@ export function PowerChart({ points, times, origin }: {
   points: number[]
   /** instant de chaque mesure (ms) */
   times?: number[]
-  /** debut de la charge (ms) : l'axe du temps part de 0 min a cet instant */
+  /** premiere mesure (ms) : l'axe du temps part de 0 min a cet instant */
   origin?: number
 }) {
   const max = Math.max(1, ...points)
@@ -50,10 +51,10 @@ export function PowerChart({ points, times, origin }: {
   const top = Math.ceil((max * 1.15) / yStep) * yStep
   const yTicks = Array.from({ length: Math.round(top / yStep) + 1 }, (_, i) => i * yStep)
 
-  // abscisses en minutes simulees (secondes reelles depuis le debut de la charge)
+  // abscisses en minutes simulees depuis la premiere mesure
   const timed = times != null && times.length === points.length && times.length > 0
   const start = timed ? (origin ?? times[0]) : 0
-  const xs = points.map((_, i) => (timed ? Math.max(0, (times[i] - start) / 1000) : i))
+  const xs = points.map((_, i) => (timed ? simulatedSeconds((times[i] - start) / 1000) / 60 : i))
   // l'axe part de 0 min, sauf si les premieres mesures ne sont plus gardees (fenetre glissante)
   const first = xs[0] != null && xs[0] > 2 ? xs[0] : 0
   const span = Math.max(1, (xs[xs.length - 1] ?? 1) - first)

@@ -27,6 +27,19 @@ Pour chaque station : `ocmId`, `name`, `address`, `town`, `latitude`,
 `corridor` vaut `"A1"` quand l'adresse cite l'A1 ou que la station est à moins de 3 km du tracé de
 `a1-path.json`.
 
+### Noms en alphabet latin (`latinNames`)
+
+Les valeurs des stations restent celles d'Open Charge Map, telles quelles. Deux fiches ont des valeurs
+en arabe ; `latinNames`, en tête du fichier, donne le libellé affiché à la place (le script de
+normalisation conserve cette table) :
+
+| Fiche | Valeur d'origine | Libellé affiché |
+|---|---|---|
+| 175677 | ville `العوينة` | L'Aouina |
+| 175677 | nom et adresse `الطريق الوطنية تونس - المرسى` | Route Nationale Tunis - La Marsa |
+| 175904 | ville `بوشمة` | Bouchemma |
+| (aucune pour l'instant) | ville `المرسى` | La Marsa |
+
 ### Regénérer le fichier depuis l'API
 
 Avec une clé gratuite Open Charge Map (`OCM_API_KEY` dans l'environnement ou dans le `.env` local,

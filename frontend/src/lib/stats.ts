@@ -3,7 +3,7 @@
  * (l'API n'a pas d'endpoint de statistiques).
  */
 import type { Invoice, Session } from '../api/voltpark'
-import { SIMULATION_FACTOR } from './simulation'
+import { simulatedSeconds } from './simulation'
 
 /** Emissions evitees : estimation de 0,4 kg de CO2 par kWh (voiture thermique equivalente). */
 export const CO2_KG_PER_KWH = 0.4
@@ -54,8 +54,19 @@ export function durationSeconds(session: Session): number {
  */
 export const isSimulated = (session: Session) => session.transactionId != null
 
-/** Duree de charge affichee (recapitulatif, historique) : en temps simule pour une session simulee. */
-export function chargeSeconds(session: Session): number {
-  const real = durationSeconds(session)
-  return isSimulated(session) ? real * SIMULATION_FACTOR : real
+/** Secondes de charge simulee entre la premiere mesure et la mesure donnee. */
+export function meteredSeconds(first?: string | null, last?: string | null): number | null {
+  if (!first || !last) return null
+  return simulatedSeconds((new Date(last).getTime() - new Date(first).getTime()) / 1000)
+}
+
+/**
+ * Duree de charge affichee (recapitulatif, facture, historique). Session simulee : de la premiere a la
+ * derniere mesure, comme l'energie (ni l'attente du demarrage ni l'arret ne comptent) ; null si elle
+ * n'a pas de mesures.
+ */
+export function chargeSeconds(session: Session): number | null {
+  return isSimulated(session)
+    ? meteredSeconds(session.meteringStartedAt, session.meteringEndedAt)
+    : durationSeconds(session)
 }

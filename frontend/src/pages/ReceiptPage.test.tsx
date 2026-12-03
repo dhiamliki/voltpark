@@ -17,6 +17,9 @@ const session = {
   transactionId: 42,
   startedAt: '2026-11-30T10:00:00Z',
   stoppedAt: '2026-11-30T10:02:00Z',
+  // demarrage en attente 40 s : l'attente ne compte pas dans la duree
+  meteringStartedAt: '2026-11-30T10:00:40Z',
+  meteringEndedAt: '2026-11-30T10:01:59Z',
   totalEnergyKwh: 14.7,
 }
 
@@ -73,8 +76,8 @@ describe('Charge terminée', () => {
     const total = screen.getByText('Total').parentElement as HTMLElement
     expect(within(total).getByText(qty('7,980 DT'))).toBeInTheDocument()
     expect(await screen.findByText('× 0,600 DT/kWh')).toBeInTheDocument()
-    // charge simulee x60 : 2 min reelles = 2 h de charge
-    expect(screen.getByText('02:00:00')).toBeInTheDocument()
+    // charge simulee x60 : 79 s de mesures = 79 min de charge
+    expect(screen.getByText('01:19:00')).toBeInTheDocument()
     expect(screen.getByText('Émise')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Voir la facture/ })).toHaveAttribute('href', '/factures/31')
     expect(screen.getByRole('link', { name: 'Retour à la carte' })).toHaveAttribute('href', '/carte')

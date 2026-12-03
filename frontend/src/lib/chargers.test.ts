@@ -21,7 +21,10 @@ describe('bornes', () => {
 
   it('a simulated session (with a transaction) is shown in simulated time, demo history in real time', () => {
     const base: Session = { startedAt: '2026-11-30T10:00:00Z', stoppedAt: '2026-11-30T10:01:00Z' }
-    expect(chargeSeconds({ ...base, transactionId: 3 })).toBe(3600)
+    // une session simulee dure de sa premiere a sa derniere mesure, pas de sa creation a son arret
+    const metered = { meteringStartedAt: '2026-11-30T10:00:20Z', meteringEndedAt: '2026-11-30T10:00:50Z' }
+    expect(chargeSeconds({ ...base, ...metered, transactionId: 3 })).toBe(1800)
+    expect(chargeSeconds({ ...base, transactionId: 3 })).toBeNull()
     expect(chargeSeconds({ ...base, transactionId: null })).toBe(60)
   })
 })

@@ -102,11 +102,15 @@ class SessionBillingFlowIntegrationTest {
     void stopBillsEnergyMeasuredByEnergyService() throws Exception {
         String sessionId = startSession("CP-460375-1");
         energy.respondWith(10.0, 4.0, 6.0);
+        energy.meteredBetween(1_790_000_000L, 1_790_000_030L);
 
         mvc.perform(stop(sessionId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
-                .andExpect(jsonPath("$.totalEnergyKwh").value(10.0));
+                .andExpect(jsonPath("$.totalEnergyKwh").value(10.0))
+                // duree de charge : les mesures, pas la creation de la session
+                .andExpect(jsonPath("$.meteringStartedAt").value("2026-09-21T14:13:20Z"))
+                .andExpect(jsonPath("$.meteringEndedAt").value("2026-09-21T14:13:50Z"));
 
         JsonNode invoice = invoiceOf(sessionId);
         assertThat(invoice.get("status").asText()).isEqualTo("ISSUED");
@@ -138,10 +142,14 @@ class SessionBillingFlowIntegrationTest {
         // energy-service revenu
         circuitBreakers.circuitBreaker("energyService").reset();
         energy.respondWith(10.0, 4.0, 6.0);
+        energy.meteredBetween(1_790_000_000L, 1_790_000_030L);
         mvc.perform(post("/api/v1/invoices/{id}/recalculation", invoiceId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ISSUED"))
                 .andExpect(jsonPath("$.totalAmount").value(5.76));
+
+        mvc.perform(get("/api/v1/sessions/{id}", sessionId))
+                .andExpect(jsonPath("$.meteringEndedAt").value("2026-09-21T14:13:50Z"));
 
         // une facture deja emise ne se recalcule pas
         mvc.perform(post("/api/v1/invoices/{id}/recalculation", invoiceId))
@@ -175,6 +183,7 @@ class SessionBillingFlowIntegrationTest {
         assertThat(result.getResponse().getContentType()).startsWith(MediaType.TEXT_EVENT_STREAM_VALUE);
         assertThat(body).contains("event:progress");
         assertThat(body).contains("\"energyKwh\":1.25").contains("\"energyKwh\":2.5").contains("\"socPercent\":42");
+        assertThat(body).contains("\"startedAt\":\"2026-09-21T14:13:10Z\"");
         assertThat(body).contains("event:end");
 
         mvc.perform(stop(sessionId)).andExpect(status().isOk());
@@ -188,6 +197,7 @@ class SessionBillingFlowIntegrationTest {
 
     private static SessionProgress progress(double energyKwh, int soc) {
         return SessionProgress.newBuilder()
+                .setStartedAt(Timestamp.newBuilder().setSeconds(1_789_999_990L))
                 .setTimestamp(Timestamp.newBuilder().setSeconds(1_790_000_000L))
                 .setPowerKw(11.0)
                 .setEnergyKwh(energyKwh)

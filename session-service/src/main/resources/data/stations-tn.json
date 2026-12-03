@@ -3,6 +3,12 @@
   "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
   "fetchedAt": "2026-11-26",
   "method": "manual",
+  "latinNames": {
+    "العوينة": "L'Aouina",
+    "بوشمة": "Bouchemma",
+    "المرسى": "La Marsa",
+    "الطريق الوطنية تونس - المرسى": "Route Nationale Tunis - La Marsa"
+  },
   "stations": [
     {
       "ocmId": 175670,

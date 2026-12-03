@@ -9,6 +9,8 @@ import java.time.Instant;
 @Schema(name = "LiveProgress")
 public record LiveProgressResponse(
         String sessionId,
+        // premiere mesure de la session : timestamp - startedAt est la duree mesuree
+        Instant startedAt,
         Instant timestamp,
         double powerKw,
         double energyKwh,
@@ -19,6 +21,8 @@ public record LiveProgressResponse(
     public static LiveProgressResponse from(SessionProgress progress) {
         return new LiveProgressResponse(
                 progress.getSessionId(),
+                progress.hasStartedAt()
+                        ? Instant.ofEpochSecond(progress.getStartedAt().getSeconds(), progress.getStartedAt().getNanos()) : null,
                 Instant.ofEpochSecond(progress.getTimestamp().getSeconds(), progress.getTimestamp().getNanos()),
                 progress.getPowerKw(),
                 progress.getEnergyKwh(),

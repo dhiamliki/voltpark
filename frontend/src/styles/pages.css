@@ -617,6 +617,40 @@
   height: 10px;
 }
 
+.pin-badge {
+  display: grid !important;
+  place-items: center;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--success-ink);
+  color: var(--on-primary);
+  font-family: var(--font);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.pin-badge--occupied {
+  background: var(--warning);
+  color: var(--text);
+}
+
+.pin-badge--out {
+  background: var(--danger-text);
+}
+
+.pin-badge--selected {
+  background: var(--primary);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.pin-badge--mini {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  font-size: var(--text-small);
+}
+
 .station-popup .leaflet-popup-content-wrapper {
   padding: 0;
   border-radius: var(--radius);

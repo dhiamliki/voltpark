@@ -1582,6 +1582,11 @@ export interface components {
         };
         LiveProgress: {
             sessionId?: string;
+            /**
+             * Format: date-time
+             * @description premiere mesure de la session (timestamp - startedAt = duree mesuree)
+             */
+            startedAt?: string | null;
             /** Format: date-time */
             timestamp?: string;
             powerKw?: number;
@@ -1607,6 +1612,16 @@ export interface components {
             stoppedAt?: string | null;
             /** Format: date-time */
             chargeCompletedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description premiere mesure d'energie (null sans mesure)
+             */
+            meteringStartedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description derniere mesure d'energie (null sans mesure)
+             */
+            meteringEndedAt?: string | null;
             totalEnergyKwh?: number;
             peakKwh?: number;
             offPeakKwh?: number;
