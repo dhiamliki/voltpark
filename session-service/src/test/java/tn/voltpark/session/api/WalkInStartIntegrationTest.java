@@ -16,6 +16,7 @@ import tn.voltpark.session.support.FakeEnergyServer;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -63,6 +64,16 @@ class WalkInStartIntegrationTest {
                 .content("{\"driverId\":" + driverId + ",\"chargerId\":\"" + chargerId + "\"}"));
     }
 
+    private int createDriver() throws Exception {
+        String response = mvc.perform(post("/api/v1/drivers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"New Driver\",\"email\":\"new-" + UUID.randomUUID()
+                                + "@voltpark.tn\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(response).get("id").asInt();
+    }
+
     private long reserve(int driverId, String chargerId, Instant start) throws Exception {
         String body = mvc.perform(post("/api/v1/reservations").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"driverId\":" + driverId + ",\"chargerId\":\"" + chargerId + "\",\"startTime\":\"" + start
@@ -87,6 +98,36 @@ class WalkInStartIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         verify(chargerSoapClient).remoteStartTransaction(eq("CP-175670-1"), anyInt(), eq("TAG-003"), any(), anyString());
         stop(body);
+    }
+
+    @Test
+    void blockedDriverCannotStartNewChargingSessions() throws Exception {
+        int driverId = createDriver();
+        mvc.perform(patch("/api/v1/drivers/{id}/block", driverId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"blocked\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocked").value(true));
+
+        walkIn(driverId, "CP-175670-1")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("Accès conducteur refusé"));
+        verify(chargerSoapClient, never()).remoteStartTransaction(anyString(), anyInt(), anyString(), any(), anyString());
+    }
+
+    @Test
+    void disabledBadgeCannotStartNewChargingSessions() throws Exception {
+        int driverId = createDriver();
+        mvc.perform(patch("/api/v1/drivers/{id}/badge", driverId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.badgeActive").value(false));
+
+        walkIn(driverId, "CP-175670-1")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("Accès conducteur refusé"));
+        verify(chargerSoapClient, never()).remoteStartTransaction(anyString(), anyInt(), anyString(), any(), anyString());
     }
 
     @Test

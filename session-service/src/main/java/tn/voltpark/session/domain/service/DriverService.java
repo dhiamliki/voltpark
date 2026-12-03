@@ -4,20 +4,26 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.voltpark.session.api.dto.DriverRequest;
 import tn.voltpark.session.api.dto.DriverResponse;
+import tn.voltpark.session.api.error.DriverAccessDeniedException;
 import tn.voltpark.session.api.error.ResourceConflictException;
 import tn.voltpark.session.api.error.ResourceNotFoundException;
+import tn.voltpark.session.domain.model.DriverBadgeReference;
 import tn.voltpark.session.domain.model.Driver;
+import tn.voltpark.session.repository.DriverBadgeReferenceRepository;
 import tn.voltpark.session.repository.DriverRepository;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class DriverService {
 
     private final DriverRepository driverRepository;
+    private final DriverBadgeReferenceRepository badgeReferenceRepository;
 
-    public DriverService(DriverRepository driverRepository) {
+    public DriverService(DriverRepository driverRepository, DriverBadgeReferenceRepository badgeReferenceRepository) {
         this.driverRepository = driverRepository;
+        this.badgeReferenceRepository = badgeReferenceRepository;
     }
 
     @Transactional
@@ -25,11 +31,7 @@ public class DriverService {
         if (driverRepository.existsByEmail(request.email())) {
             throw new ResourceConflictException("Un conducteur avec cet email existe déjà: " + request.email());
         }
-        if (driverRepository.existsByBadgeId(request.badgeId())) {
-            throw new ResourceConflictException("Ce badge RFID est déjà utilisé: " + request.badgeId());
-        }
-
-        Driver driver = new Driver(request.name(), request.email(), request.badgeId(), request.phoneNumber());
+        Driver driver = new Driver(request.name(), request.email(), generateBadgeId(), request.phoneNumber());
         Driver saved = driverRepository.save(driver);
         return toResponse(saved);
     }
@@ -48,14 +50,41 @@ public class DriverService {
         if (!driver.getEmail().equals(request.email()) && driverRepository.existsByEmail(request.email())) {
             throw new ResourceConflictException("Un conducteur avec cet email existe déjà: " + request.email());
         }
-        if (!driver.getBadgeId().equals(request.badgeId()) && driverRepository.existsByBadgeId(request.badgeId())) {
+        if (request.badgeId() != null && !request.badgeId().isBlank()
+                && !driver.getBadgeId().equals(request.badgeId())
+                && driverRepository.existsByBadgeId(request.badgeId())) {
             throw new ResourceConflictException("Ce badge RFID est déjà utilisé: " + request.badgeId());
         }
         driver.setName(request.name());
         driver.setEmail(request.email());
-        driver.setBadgeId(request.badgeId());
+        if (request.badgeId() != null && !request.badgeId().isBlank()) {
+            driver.setBadgeId(request.badgeId());
+        }
         driver.setPhoneNumber(request.phoneNumber());
         return toResponse(driver);
+    }
+
+    @Transactional
+    public DriverResponse setBlocked(Long id, boolean blocked) {
+        Driver driver = findEntityById(id);
+        driver.setBlocked(blocked);
+        return toResponse(driver);
+    }
+
+    @Transactional
+    public DriverResponse setBadgeActive(Long id, boolean active) {
+        Driver driver = findEntityById(id);
+        driver.setBadgeActive(active);
+        return toResponse(driver);
+    }
+
+    public static void requireChargingAccess(Driver driver) {
+        if (driver.isBlocked()) {
+            throw new DriverAccessDeniedException("Ce conducteur est bloqué");
+        }
+        if (!driver.isBadgeActive()) {
+            throw new DriverAccessDeniedException("Le badge RFID de ce conducteur est désactivé");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -70,6 +99,18 @@ public class DriverService {
     }
 
     private DriverResponse toResponse(Driver d) {
-        return new DriverResponse(d.getId(), d.getName(), d.getEmail(), d.getBadgeId(), d.getPhoneNumber(), d.getCreatedAt());
+        return new DriverResponse(
+                d.getId(), d.getName(), d.getEmail(), d.getBadgeId(), d.getPhoneNumber(),
+                d.isBlocked(), d.isBadgeActive(), d.getCreatedAt());
+    }
+
+    private String generateBadgeId() {
+        while (true) {
+            long number = badgeReferenceRepository.saveAndFlush(new DriverBadgeReference()).getId() - 1;
+            String badgeId = "TAG-" + String.format(Locale.ROOT, "%03d", number);
+            if (!driverRepository.existsByBadgeId(badgeId)) {
+                return badgeId;
+            }
+        }
     }
 }

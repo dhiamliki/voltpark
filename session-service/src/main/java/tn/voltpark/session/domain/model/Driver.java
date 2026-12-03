@@ -22,6 +22,12 @@ public class Driver {
 
     private String phoneNumber;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean blocked;
+
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean badgeActive = true;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -62,6 +68,22 @@ public class Driver {
 
     public void setBadgeId(String badgeId) {
         this.badgeId = badgeId;
+    }
+
+    public boolean isBlocked() {
+        return blocked;
+    }
+
+    public void setBlocked(boolean blocked) {
+        this.blocked = blocked;
+    }
+
+    public boolean isBadgeActive() {
+        return badgeActive;
+    }
+
+    public void setBadgeActive(boolean badgeActive) {
+        this.badgeActive = badgeActive;
     }
 
     public String getPhoneNumber() {

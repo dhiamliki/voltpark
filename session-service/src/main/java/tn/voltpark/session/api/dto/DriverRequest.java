@@ -15,7 +15,6 @@ public record DriverRequest(
         @Size(max = 150, message = "L'email fait au plus 150 caracteres")
         String email,
 
-        @NotBlank(message = "Le badge RFID (idTag) est obligatoire")
         @Size(max = 50, message = "Le badge RFID fait au plus 50 caracteres")
         String badgeId,
 

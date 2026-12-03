@@ -7,8 +7,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tn.voltpark.session.api.dto.ReservationRequest;
 import tn.voltpark.session.api.dto.ReservationResponse;
+import tn.voltpark.session.api.error.DriverAccessDeniedException;
 import tn.voltpark.session.api.error.ReservationConflictException;
 import tn.voltpark.session.domain.model.Reservation;
+import tn.voltpark.session.domain.model.Driver;
 import tn.voltpark.session.repository.ChargerRepository;
 import tn.voltpark.session.repository.DriverRepository;
 import tn.voltpark.session.repository.ReservationRepository;
@@ -46,7 +48,8 @@ class ReservationServiceTest {
         Instant tStart = Instant.now().plus(2, ChronoUnit.HOURS);
         Instant tEnd = tStart.plus(1, ChronoUnit.HOURS);
 
-        when(driverRepository.existsById(10L)).thenReturn(true);
+        when(driverRepository.findById(10L))
+                .thenReturn(Optional.of(new Driver("Test", "test@voltpark.tn", "TAG-TEST", null)));
         when(chargerRepository.existsById("CP-460375-1")).thenReturn(true);
         when(reservationRepository.findOverlappingReservations("CP-460375-1", tStart, tEnd)).thenReturn(List.of());
 
@@ -63,13 +66,40 @@ class ReservationServiceTest {
         Instant tStart = Instant.now().plus(2, ChronoUnit.HOURS);
         Instant tEnd = tStart.plus(1, ChronoUnit.HOURS);
 
-        when(driverRepository.existsById(10L)).thenReturn(true);
+        when(driverRepository.findById(10L))
+                .thenReturn(Optional.of(new Driver("Test", "test@voltpark.tn", "TAG-TEST", null)));
         when(chargerRepository.existsById("CP-460375-1")).thenReturn(true);
         when(reservationRepository.findOverlappingReservations("CP-460375-1", tStart, tEnd))
                 .thenReturn(List.of(new Reservation(99L, "CP-460375-1", tStart, tEnd)));
 
         assertThrows(ReservationConflictException.class, () ->
                 service.createReservation(new ReservationRequest(10L, "CP-460375-1", tStart, tEnd)));
+    }
+
+    @Test
+    void blockedDriverCannotReserveACharger() {
+        Instant tStart = Instant.now().plus(2, ChronoUnit.HOURS);
+        Instant tEnd = tStart.plus(1, ChronoUnit.HOURS);
+        Driver driver = new Driver("Blocked", "blocked@voltpark.tn", "TAG-BLOCKED", null);
+        driver.setBlocked(true);
+        when(driverRepository.findById(10L)).thenReturn(Optional.of(driver));
+
+        assertThrows(DriverAccessDeniedException.class, () ->
+                service.createReservation(new ReservationRequest(10L, "CP-460375-1", tStart, tEnd)));
+        verifyNoInteractions(chargerRepository, reservationRepository);
+    }
+
+    @Test
+    void driverWithDisabledBadgeCannotReserveACharger() {
+        Instant tStart = Instant.now().plus(2, ChronoUnit.HOURS);
+        Instant tEnd = tStart.plus(1, ChronoUnit.HOURS);
+        Driver driver = new Driver("Disabled", "disabled@voltpark.tn", "TAG-DISABLED", null);
+        driver.setBadgeActive(false);
+        when(driverRepository.findById(10L)).thenReturn(Optional.of(driver));
+
+        assertThrows(DriverAccessDeniedException.class, () ->
+                service.createReservation(new ReservationRequest(10L, "CP-460375-1", tStart, tEnd)));
+        verifyNoInteractions(chargerRepository, reservationRepository);
     }
 
     @Test

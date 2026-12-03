@@ -17,6 +17,7 @@ import tn.voltpark.session.support.FakeEnergyServer;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
@@ -99,6 +100,32 @@ class RestConventionsIntegrationTest {
     }
 
     @Test
+    void driverBadgeIsGeneratedAndActiveOnCreation() throws Exception {
+        String email = "generated-" + UUID.randomUUID() + "@voltpark.tn";
+
+        MvcResult first = mvc.perform(post("/api/v1/drivers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Generated One\",\"email\":\"" + email + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.badgeId", matchesPattern("TAG-\\d{3,}")))
+                .andExpect(jsonPath("$.blocked").value(false))
+                .andExpect(jsonPath("$.badgeActive").value(true))
+                .andReturn();
+        String firstBadge = json.readTree(first.getResponse().getContentAsString()).get("badgeId").asText();
+
+        String secondEmail = "generated-" + UUID.randomUUID() + "@voltpark.tn";
+        MvcResult second = mvc.perform(post("/api/v1/drivers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Generated Two\",\"email\":\"" + secondEmail + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.badgeId", matchesPattern("TAG-\\d{3,}")))
+                .andReturn();
+        String secondBadge = json.readTree(second.getResponse().getContentAsString()).get("badgeId").asText();
+
+        assertThat(secondBadge).isNotEqualTo(firstBadge);
+    }
+
+    @Test
     void createStationAndChargerReturnLocation() throws Exception {
         MvcResult station = mvc.perform(post("/api/v1/stations")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -131,7 +158,7 @@ class RestConventionsIntegrationTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.invalidParams.name").exists())
                 .andExpect(jsonPath("$.invalidParams.email").exists())
-                .andExpect(jsonPath("$.invalidParams.badgeId").exists())
+                .andExpect(jsonPath("$.invalidParams.badgeId").doesNotExist())
                 .andExpect(jsonPath("$.invalidParams.phoneNumber").exists());
     }
 

@@ -8,5 +8,7 @@ public record DriverResponse(
         String email,
         String badgeId,
         String phoneNumber,
+        boolean blocked,
+        boolean badgeActive,
         Instant createdAt
 ) {}

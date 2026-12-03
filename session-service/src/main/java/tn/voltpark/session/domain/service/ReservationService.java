@@ -30,9 +30,9 @@ public class ReservationService {
 
     @Transactional
     public ReservationResponse createReservation(ReservationRequest request) {
-        if (!driverRepository.existsById(request.driverId())) {
-            throw new ResourceNotFoundException("Conducteur", request.driverId());
-        }
+        var driver = driverRepository.findById(request.driverId())
+                .orElseThrow(() -> new ResourceNotFoundException("Conducteur", request.driverId()));
+        DriverService.requireChargingAccess(driver);
         if (!chargerRepository.existsById(request.chargerId())) {
             throw new ResourceNotFoundException("Borne", request.chargerId());
         }

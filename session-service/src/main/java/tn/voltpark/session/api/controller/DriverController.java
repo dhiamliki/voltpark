@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import tn.voltpark.session.api.dto.DriverRequest;
 import tn.voltpark.session.api.dto.DriverResponse;
+import tn.voltpark.session.api.dto.DriverBadgeRequest;
+import tn.voltpark.session.api.dto.DriverBlockRequest;
 import tn.voltpark.session.domain.service.DriverService;
 
 import java.net.URI;
@@ -39,6 +41,16 @@ public class DriverController {
     @PatchMapping("/{id}")
     public DriverResponse updateDriver(@PathVariable Long id, @Valid @RequestBody DriverRequest request) {
         return driverService.updateDriver(id, request);
+    }
+
+    @PatchMapping("/{id}/block")
+    public DriverResponse setBlocked(@PathVariable Long id, @Valid @RequestBody DriverBlockRequest request) {
+        return driverService.setBlocked(id, request.blocked());
+    }
+
+    @PatchMapping("/{id}/badge")
+    public DriverResponse setBadgeActive(@PathVariable Long id, @Valid @RequestBody DriverBadgeRequest request) {
+        return driverService.setBadgeActive(id, request.active());
     }
 
     @GetMapping

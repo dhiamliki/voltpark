@@ -220,7 +220,7 @@ services:
     container_name: admin-service
     environment:
       SERVER_PORT: 8090
-      SESSION_SERVICE_URL: ${SESSION_SERVICE_URL:-http://session-service:8081/api/v1}
+      SESSION_SERVICE_URL: ${SESSION_SERVICE_URL:-http://session-service:8081}
       ADMIN_CORS_ORIGIN: ${ADMIN_CORS_ORIGIN:-http://localhost:3001}
     ports:
       - "${ADMIN_SERVICE_HOST_PORT:-8090}:8090"

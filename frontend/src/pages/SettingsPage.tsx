@@ -1,13 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { Activity, CalendarDays, ChevronRight, Clock, Globe, History, LogIn, LogOut, Server, UserCog, UserPlus, Zap } from 'lucide-react'
-import { API_BASE_URL, ApiError } from '../api/client'
+import { Activity, CalendarDays, ChevronRight, Clock, History, LogIn, LogOut, UserCog, UserPlus, Zap } from 'lucide-react'
+import { ApiError } from '../api/client'
 import type { Driver, DriverRequest } from '../api/voltpark'
 import { DriverForm } from '../components/DriverForm'
 import { ErrorBanner, ICON_STROKE, PageHeader, Pill } from '../components/ui'
 import { pageMeta } from '../lib/pages'
-import { SIMULATION_FACTOR } from '../lib/simulation'
-import { stationCounts } from '../lib/status'
+
 import { currentTariffPeriod } from '../lib/tariff'
 import { useCharge } from '../state/ChargeContext'
 import { useDriver } from '../state/DriverContext'
@@ -87,19 +86,10 @@ function IdentifierSignIn() {
 
 /** Parametres de la plateforme : etat de l'API, tarification, simulation et badge technique des bornes. */
 export function SettingsPage() {
-  const { stations, stationsError, refresh } = useCharge()
+  useCharge()
   const { driver, selectDriver } = useDriver()
   const period = currentTariffPeriod()
 
-  const totals = stations.reduce(
-    (acc, s) => {
-      const c = stationCounts(s)
-      acc.total += c.total
-      acc.available += c.available
-      return acc
-    },
-    { total: 0, available: 0 },
-  )
 
   return (
     <>

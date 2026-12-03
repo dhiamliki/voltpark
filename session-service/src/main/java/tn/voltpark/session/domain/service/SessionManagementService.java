@@ -85,6 +85,7 @@ public class SessionManagementService {
     public SessionResponse startSession(StartSessionRequest request) {
         Driver driver = driverRepository.findById(request.driverId())
                 .orElseThrow(() -> new ResourceNotFoundException("Conducteur", request.driverId()));
+        DriverService.requireChargingAccess(driver);
 
         Charger charger = chargerRepository.findById(request.chargerId())
                 .orElseThrow(() -> new ResourceNotFoundException("Borne", request.chargerId()));
@@ -171,6 +172,7 @@ public class SessionManagementService {
                 .orElseThrow(() -> new ResourceNotFoundException("Borne", session.getChargerId()));
         Driver driver = driverRepository.findById(session.getDriverId())
                 .orElseThrow(() -> new ResourceNotFoundException("Conducteur", session.getDriverId()));
+        DriverService.requireChargingAccess(driver);
         Reservation reservation = session.getReservationId() != null
                 ? reservationRepository.findById(session.getReservationId()).orElse(null) : null;
 

@@ -79,6 +79,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(DriverAccessDeniedException.class)
+    public ProblemDetail handleDriverAccessDenied(DriverAccessDeniedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+        problem.setTitle("Accès conducteur refusé");
+        problem.setType(URI.create("https://voltpark.tn/errors/driver-access-denied"));
+        problem.setProperty("timestamp", Instant.now());
+        return problem;
+    }
+
     /** SOAP Fault de la borne : statut choisi selon le code d'erreur (404, 409 ou 403). */
     @ExceptionHandler(ChargerFaultException.class)
     public ProblemDetail handleChargerFault(ChargerFaultException ex) {
