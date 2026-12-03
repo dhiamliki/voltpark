@@ -192,7 +192,7 @@ Les revenus sont regroupés par identifiant de station et affichés avec la vill
 
 *Gestion des conducteurs : bloquer, désactiver le tag, modifier, supprimer.*
 
-admin-service limite chaque appel à session-service (connexion 2 s, lecture 5 s : `ADMIN_CONNECT_TIMEOUT_MS`, `ADMIN_READ_TIMEOUT_MS`) et répond toujours en ProblemDetail : erreur de session-service transmise telle quelle (400, 404, 409, 502…), 503 s'il est injoignable, 504 s'il est trop lent. Les origines CORS viennent de `ADMIN_CORS_ALLOWED_ORIGINS` (par défaut la console, sur `ADMIN_FRONTEND_HOST_PORT`, et `http://localhost:5173`).
+admin-service limite chaque appel à session-service (connexion 2 s, lecture 13 s : `ADMIN_CONNECT_TIMEOUT_MS`, `ADMIN_READ_TIMEOUT_MS`) et répond toujours en ProblemDetail : erreur de session-service transmise telle quelle (400, 404, 409, 502…), 503 s'il est injoignable, 504 s'il est trop lent. Les origines CORS viennent de `ADMIN_CORS_ALLOWED_ORIGINS` (par défaut la console, sur `ADMIN_FRONTEND_HOST_PORT`, et `http://localhost:5173`).
 
 > **Sécurité :** l'application de démonstration n'a pas d'authentification. Ne publiez pas la console ni son API sur un réseau accessible avant d'avoir ajouté un mécanisme d'authentification et d'autorisation.
 
@@ -225,10 +225,10 @@ SOAP Faults : `CHARGER_NOT_FOUND` (404), `CHARGER_OCCUPIED` (409), `CHARGER_OUT_
 | Appel | Délai | Nouveaux essais / circuit breaker | Repli |
 |---|---|---|---|
 | navigateur → api-gateway | 15 s par requête | — | message « Le serveur ne répond pas » |
-| api-gateway → session-service | connexion 2 s, réponse 10 s | GET seulement : 2 nouveaux essais ; circuit breaker `sessionService` | 503 ProblemDetail |
-| session-service → charger-gateway (SOAP) | connexion 2 s, lecture 3 s | 3 essais (300 puis 600 ms) sur les pannes, jamais sur une SOAP Fault ; circuit breaker | session `PENDING_START`, « Réessayer » |
-| session-service → charger-gateway (SOAP `RegisterBadge`, `RegisterCharger`) | connexion 2 s, lecture 3 s | comme ci-dessus (opérations idempotentes) | 502, rien n'est modifié |
-| admin-service → session-service | connexion 2 s, lecture 5 s | — | 503 (injoignable) ou 504 (trop lent) |
+| api-gateway → session-service | connexion 2 s, réponse 13 s | GET seulement : 2 nouveaux essais ; circuit breaker `sessionService` | 503 ProblemDetail |
+| session-service → charger-gateway (SOAP) | connexion 1 s, lecture 3 s | 3 essais (300 puis 600 ms) sur les pannes, jamais sur une SOAP Fault ; circuit breaker | session `PENDING_START`, « Réessayer » |
+| session-service → charger-gateway (SOAP `RegisterBadge`, `RegisterCharger`) | connexion 1 s, lecture 3 s | comme ci-dessus (opérations idempotentes) | 502, rien n'est modifié |
+| admin-service → session-service | connexion 2 s, lecture 13 s (plus que le pire cas de session-service : 12,9 s) | — | 503 (injoignable) ou 504 (trop lent) |
 | session-service → energy-service (gRPC) | deadline 2 s | nouveaux essais sur `UNAVAILABLE` ; circuit breaker `energyService` | facture `PENDING_ENERGY`, « Recalculer » |
 | charger-gateway → simulateur | connexion 1 s, lecture 3 s | — | la transaction SOAP est acceptée quand même (erreur journalisée) |
 
@@ -271,8 +271,8 @@ Toutes les couleurs et tailles sont des variables CSS (`frontend/src/styles/them
 | api-gateway | `mvn test` | 15 | routes, `X-Request-Id`, en-têtes `X-Forwarded-*`, CORS, retry des GET seulement, fallback 503, flux SSE sans délai global |
 | charger-simulator | `mvn test` | 9 | profil de charge (puissance de la borne), API start/stop, flux gRPC |
 | admin-service | `mvn test` | 12 | API d'administration (MockMvc) avec un faux session-service : agrégation, modification, suppression, erreurs, délais, CORS |
-| frontend | `npm ci && npm test` | 44 | Vitest + Testing Library (parcours, panneau, récapitulatif, historique, client HTTP) |
-| admin-frontend | `npm ci && npm test && npm run build` | 6 | Vitest + Testing Library (conducteurs, stations, facturation), vérification TypeScript et build Vite |
+| frontend | `npm ci && npm test` | 51 | Vitest + Testing Library (parcours, panneau, récapitulatif, historique, client HTTP) |
+| admin-frontend | `npm ci && npm test && npm run build` | 13 | Vitest + Testing Library (conducteurs, stations, facturation), vérification TypeScript et build Vite |
 | Postman | voir ci-dessous | 77 requêtes, 160 vérifications | toute l'API REST et SOAP sur la stack démarrée |
 
 **Postman** : importer `postman/VoltPark.postman_collection.json` et `postman/VoltPark.postman_environment.json`, puis lancer la collection dans l'ordre (dossiers Drivers, Stations, Chargers, Reservations, Sessions, Invoices, Errors, SOAP, Cleanup). Sans Postman, avec newman (stack démarrée) :

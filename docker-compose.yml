@@ -148,7 +148,7 @@ services:
       SERVER_PORT: 8080
       SESSION_SERVICE_URL: ${SESSION_SERVICE_URL}
       GATEWAY_CONNECT_TIMEOUT_MS: ${GATEWAY_CONNECT_TIMEOUT_MS:-2000}
-      GATEWAY_RESPONSE_TIMEOUT: ${GATEWAY_RESPONSE_TIMEOUT:-10s}
+      GATEWAY_RESPONSE_TIMEOUT: ${GATEWAY_RESPONSE_TIMEOUT:-13s}
       # par defaut : l'URL du frontend sur la machine hote et le serveur de developpement (npm run dev)
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:${FRONTEND_HOST_PORT:-3000},http://localhost:5173}
     ports:
@@ -222,7 +222,7 @@ services:
       SERVER_PORT: 8090
       SESSION_SERVICE_URL: ${SESSION_SERVICE_URL:-http://session-service:8081}
       ADMIN_CONNECT_TIMEOUT_MS: ${ADMIN_CONNECT_TIMEOUT_MS:-2000}
-      ADMIN_READ_TIMEOUT_MS: ${ADMIN_READ_TIMEOUT_MS:-5000}
+      ADMIN_READ_TIMEOUT_MS: ${ADMIN_READ_TIMEOUT_MS:-13000}
       # par defaut : la console sur la machine hote et le serveur de developpement (npm run dev)
       ADMIN_CORS_ALLOWED_ORIGINS: ${ADMIN_CORS_ALLOWED_ORIGINS:-http://localhost:${ADMIN_FRONTEND_HOST_PORT:-3001},http://localhost:5173}
     ports:

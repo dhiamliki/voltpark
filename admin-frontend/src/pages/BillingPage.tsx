@@ -1,6 +1,7 @@
 import { ArrowDownToLine, CircleDollarSign, FileText } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { counted } from '../utils/plural'
 import { useAdminOverview } from '../hooks/useAdminOverview'
 import { formatDate, formatMoney, stationLabel } from '../utils/format'
 
@@ -28,7 +29,7 @@ export function BillingPage() {
         <>
           <div className="billing-highlight">
             <div className="billing-highlight-icon"><CircleDollarSign size={23} /></div>
-            <div><span>Revenu total</span><strong>{formatMoney(data.metrics.revenue)}</strong><small>Sur {data.invoices.length} facture{data.invoices.length !== 1 ? 's' : ''}</small></div>
+            <div><span>Revenu total</span><strong>{formatMoney(data.metrics.revenue)}</strong><small>Sur {counted(data.invoices.length, 'facture')}</small></div>
             <div className="billing-highlight-side"><FileText size={17} />Montants en dinars tunisiens</div>
           </div>
           <article className="panel table-panel">

@@ -1,6 +1,7 @@
 import { forwardRef } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, Building2, MapPin, Navigation } from 'lucide-react'
+import { pluralize } from '../lib/plural'
 import type { Charger, Station } from '../api/voltpark'
 import { chargerSummary, sortedChargers } from '../lib/chargers'
 import { chargerLabel, formatMoney, shortName } from '../lib/format'
@@ -59,11 +60,11 @@ export const StationCard = forwardRef<HTMLElement, {
             <dd>{counts.total}</dd>
           </div>
           <div>
-            <dt>Disponible{counts.available > 1 ? 's' : ''}</dt>
+            <dt>{pluralize(counts.available, 'Disponible')}</dt>
             <dd>{counts.available}</dd>
           </div>
           <div>
-            <dt>Occupée{counts.occupied > 1 ? 's' : ''}</dt>
+            <dt>{pluralize(counts.occupied, 'Occupée')}</dt>
             <dd>{counts.occupied}</dd>
           </div>
           {counts.out > 0 && (

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
 import { ChevronRight, Minus, Navigation, Plus } from 'lucide-react'
+import { counted } from '../lib/plural'
 import type { Station } from '../api/voltpark'
 import { shortName } from '../lib/format'
 import { A1_PATH } from '../lib/regions'
@@ -329,7 +330,7 @@ export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, on
               icon={selected ? icon?.selected : icon?.normal}
               zIndexOffset={selected ? 1000 : 0}
               eventHandlers={{ click: () => onSelect(station) }}
-              title={`${station.name} : ${counts.available} disponible${counts.available > 1 ? 's' : ''} sur ${counts.total}`}
+              title={`${station.name} : ${counted(counts.available, 'disponible')} sur ${counts.total}`}
               ref={(marker) => {
                 if (station.id == null) return
                 if (marker) markers.current.set(station.id, marker)
@@ -340,7 +341,7 @@ export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, on
                 <button type="button" className="station-popup__body" onClick={() => onOpen(station)}>
                   <strong>{shortName(station.name)}</strong>
                   <span className={`station-popup__meta station-popup__meta--${stationState(station)}`}>
-                    {counts.available} disponible{counts.available > 1 ? 's' : ''}
+                    {counted(counts.available, 'disponible')}
                     <ChevronRight size={16} strokeWidth={2} aria-hidden />
                   </span>
                 </button>

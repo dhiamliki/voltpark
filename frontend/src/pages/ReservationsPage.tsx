@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ArrowRight, CalendarDays, Check, Minus, Play } from 'lucide-react'
+import { pluralize } from '../lib/plural'
 import { ApiError } from '../api/client'
 import { voltpark, type Reservation, type Station } from '../api/voltpark'
 import { StartErrorBanner, RequireDriver } from '../components/sessionParts'
@@ -306,8 +307,8 @@ function ReservationSummary({ reservations }: { reservations: Reservation[] }) {
     <MetricStrip label="Mes réservations">
       <Metric tone="info" icon={<CalendarDays size={20} strokeWidth={ICON_STROKE} />} label="À venir" value={count('CONFIRMED')} />
       <Metric tone="accent" icon={<Play size={18} strokeWidth={ICON_STROKE} fill="currentColor" />} label="En cours" value={count('ACTIVE')} />
-      <Metric tone="success" icon={<Check size={20} strokeWidth={2.25} />} label="Terminées" value={count('COMPLETED')} />
-      <Metric tone="neutral" icon={<Minus size={20} strokeWidth={2.25} />} label={cancelled > 1 ? 'Annulées' : 'Annulée'} value={cancelled} />
+      <Metric tone="success" icon={<Check size={20} strokeWidth={2.25} />} label={pluralize(count('COMPLETED'), 'Terminée')} value={count('COMPLETED')} />
+      <Metric tone="neutral" icon={<Minus size={20} strokeWidth={2.25} />} label={pluralize(cancelled, 'Annulée')} value={cancelled} />
     </MetricStrip>
   )
 }

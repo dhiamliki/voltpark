@@ -35,8 +35,8 @@ voltpark:
   clients:
     charger-gateway:
       url: ${CHARGER_GATEWAY_URL:http://localhost:8082/ws}
-      connection-timeout-ms: 2000
-      # connexion 2 s, lecture 3 s : avec les nouveaux essais, une panne reste sous le delai de 10 s de l'api-gateway
+      connection-timeout-ms: 1000
+      # pire cas : 3 essais x (1 s + 3 s) + 0,9 s d'attente = 12,9 s, sous les 13 s d'api-gateway et d'admin-service
       read-timeout-ms: 3000
     energy:
       # deadline de chaque appel gRPC vers energy-service

@@ -18,9 +18,10 @@ management:
 voltpark:
   session-service:
     url: ${SESSION_SERVICE_URL:http://session-service:8081}
-    # delais de chaque appel REST vers session-service
+    # delais de chaque appel REST vers session-service ; lecture plus longue que son pire cas (12,9 s,
+    # nouveaux essais SOAP compris) : la console recoit la vraie erreur 502 et non une 504
     connect-timeout-ms: ${ADMIN_CONNECT_TIMEOUT_MS:2000}
-    read-timeout-ms: ${ADMIN_READ_TIMEOUT_MS:5000}
+    read-timeout-ms: ${ADMIN_READ_TIMEOUT_MS:13000}
   cors:
     # liste separee par des virgules (console d'administration et serveur de developpement)
     allowed-origins: ${ADMIN_CORS_ALLOWED_ORIGINS:http://localhost:3001,http://localhost:5173}

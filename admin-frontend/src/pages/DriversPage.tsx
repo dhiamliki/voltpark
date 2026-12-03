@@ -4,6 +4,7 @@ import { createDriver, setBadgeActive, setDriverBlocked } from '../api/admin'
 import { ResourceActions, ResourceDialog, type DialogState } from '../components/ResourceDialogs'
 import { PageHeader } from '../components/PageHeader'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { counted, pluralize } from '../utils/plural'
 import { useAdminOverview } from '../hooks/useAdminOverview'
 import type { Driver } from '../types'
 import { formatDate } from '../utils/format'
@@ -92,13 +93,13 @@ export function DriversPage() {
       {data && !loading && (
         <>
           <div className="driver-summary">
-            <div><UsersSummaryIcon /><span><strong>{data.drivers.length}</strong><small>Conducteurs inscrits</small></span></div>
-            <div><ShieldCheck size={19} /><span><strong>{blockedCount}</strong><small>Comptes bloqués</small></span></div>
-            <div><CreditCard size={19} /><span><strong>{badgeOffCount}</strong><small>Tags désactivés</small></span></div>
+            <div><UsersSummaryIcon /><span><strong>{data.drivers.length}</strong><small>{pluralize(data.drivers.length, 'Conducteur inscrit')}</small></span></div>
+            <div><ShieldCheck size={19} /><span><strong>{blockedCount}</strong><small>{pluralize(blockedCount, 'Compte bloqué')}</small></span></div>
+            <div><CreditCard size={19} /><span><strong>{badgeOffCount}</strong><small>{pluralize(badgeOffCount, 'Tag désactivé')}</small></span></div>
           </div>
           <article className="panel driver-panel">
             <div className="table-toolbar">
-              <div><h2>Liste des conducteurs</h2><p>{drivers.length} résultat{drivers.length > 1 ? 's' : ''}</p></div>
+              <div><h2>Liste des conducteurs</h2><p>{counted(drivers.length, 'résultat')}</p></div>
               <div className="table-filters">
                 <label className="search-field"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom, e-mail ou tag…" /></label>
                 <select aria-label="Filtrer les conducteurs" value={filter} onChange={(event) => setFilter(event.target.value as DriverFilter)}>
