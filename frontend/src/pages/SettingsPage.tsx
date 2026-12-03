@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Activity, CalendarDays, ChevronRight, Clock, History, LogIn, LogOut, UserCog, UserPlus, Zap } from 'lucide-react'
 import { ApiError } from '../api/client'
 import type { Driver, DriverRequest } from '../api/voltpark'
+import { DemoAccounts } from '../components/DemoAccounts'
 import { DriverForm } from '../components/DriverForm'
-import { ErrorBanner, ICON_STROKE, PageHeader, Pill } from '../components/ui'
+import { Banner, ErrorBanner, ICON_STROKE, PageHeader, Pill } from '../components/ui'
 import { pageMeta } from '../lib/pages'
 
 import { currentTariffPeriod } from '../lib/tariff'
@@ -89,7 +90,13 @@ export function SettingsPage() {
   useCharge()
   const { driver, selectDriver } = useDriver()
   const period = currentTariffPeriod()
+  const [created, setCreated] = useState<Driver | null>(null)
+  const createdBanner = useRef<HTMLDivElement>(null)
 
+  // le formulaire est plus bas dans la page : le badge genere vient a l'ecran
+  useEffect(() => {
+    if (created) createdBanner.current?.scrollIntoView?.({ block: 'center' })
+  }, [created])
 
   return (
     <>
@@ -97,6 +104,13 @@ export function SettingsPage() {
       <div className="settings">
         {driver ? (
           <>
+            {created?.id === driver.id && (
+              <div ref={createdBanner} className="settings__created">
+                <Banner title="Compte créé">
+                  Votre badge <strong>{created?.badgeId}</strong> a été généré et enregistré auprès des bornes.
+                </Banner>
+              </div>
+            )}
             <section className="card card--padded settings__me" aria-labelledby="profile-title">
               <span className="avatar">{driver.name?.slice(0, 1).toUpperCase() ?? '?'}</span>
               <div>
@@ -113,6 +127,7 @@ export function SettingsPage() {
           </>
         ) : (
           <>
+            <DemoAccounts />
             <section className="card card--padded" aria-labelledby="signin-title">
               <h2 className="card__title" id="signin-title"><LogIn size={20} strokeWidth={ICON_STROKE} aria-hidden /> Connexion par identifiant</h2>
               <p className="muted">Connectez-vous avec votre adresse e-mail ou votre badge RFID.</p>
@@ -120,8 +135,8 @@ export function SettingsPage() {
             </section>
             <section className="card card--padded" aria-labelledby="create-account-title">
               <h2 className="card__title" id="create-account-title"><UserPlus size={20} strokeWidth={ICON_STROKE} aria-hidden /> Nouveau compte</h2>
-              <p className="muted">Créez votre profil conducteur avec un badge RFID autorisé.</p>
-              <div className="settings__create"><DriverForm /></div>
+              <p className="muted">Votre badge RFID est attribué automatiquement et enregistré auprès des bornes.</p>
+              <div className="settings__create"><DriverForm onCreated={setCreated} /></div>
             </section>
           </>
         )}

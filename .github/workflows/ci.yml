@@ -29,6 +29,7 @@ jobs:
           - energy-service
           - api-gateway
           - charger-simulator
+          - admin-service
     defaults:
       run:
         working-directory: ${{ matrix.service }}
@@ -54,11 +55,18 @@ jobs:
           if-no-files-found: ignore
 
   frontend:
+    name: frontend (${{ matrix.app }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - frontend
+          - admin-frontend
     defaults:
       run:
-        working-directory: frontend
+        working-directory: ${{ matrix.app }}
     steps:
       - uses: actions/checkout@v4
 
@@ -66,7 +74,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -112,6 +120,9 @@ jobs:
             echo "Erreur serveur pendant le parcours"
             exit 1
           fi
+
+      - name: Admin console (through its nginx proxy)
+        run: curl -fsS http://localhost:3001/api/admin/overview | grep -q '"driverCount":5'
 
       - name: Containers
         if: always()

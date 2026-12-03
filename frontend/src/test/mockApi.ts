@@ -34,7 +34,14 @@ export function mockApi(handler: Handler = () => undefined) {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined
     const custom = handler(url, method, body)
     if (custom) return custom
-    if (url.endsWith('/drivers')) return json([driver, { id: 4, name: 'Nour Chaabane', badgeId: 'TAG-BLOCKED' }])
+    if (url.endsWith('/drivers')) {
+      return json([
+        driver,
+        { id: 4, name: 'Nour Chaabane', badgeId: 'TAG-004', blocked: true, badgeActive: true },
+        { id: 5, name: 'Sami Riahi', badgeId: 'TAG-005', blocked: false, badgeActive: true },
+        { id: 8, name: 'Conducteur Ordinaire', badgeId: 'TAG-006', blocked: false, badgeActive: true },
+      ])
+    }
     if (url.endsWith('/stations')) return json([station])
     if (url.includes('/sessions?driverId=')) return json([])
     if (url.includes('/reservations?driverId=')) return json([])

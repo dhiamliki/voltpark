@@ -23,13 +23,11 @@ function renderApp(path = '/') {
 }
 
 describe('parcours', () => {
-  it('first visit shows the landing page without demo accounts and navigates between sections', async () => {
+  it('first visit shows the landing page and navigates between sections', async () => {
     mockApi()
     renderApp('/')
 
     expect(screen.getByRole('heading', { name: 'Bienvenue sur VoltPark' })).toBeInTheDocument()
-    expect(screen.queryByText(/Comptes de démonstration/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/Nour Chaabane/)).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('link', { name: 'À propos' }))
     expect(await screen.findByRole('heading', { name: /partenaire de recharge électrique en Tunisie/i })).toBeInTheDocument()
@@ -42,6 +40,20 @@ describe('parcours', () => {
 
     await userEvent.click(screen.getByRole('link', { name: 'Contact' }))
     expect(await screen.findByRole('heading', { name: /Contacter le service VoltPark/i })).toBeInTheDocument()
+  })
+
+  it('the welcome page shows the demo accounts with their kind of refusal', async () => {
+    mockApi()
+    renderApp('/')
+
+    expect(await screen.findByRole('button', { name: /Nour Chaabane.*compte bloqué/ })).toBeInTheDocument()
+    expect(screen.queryByText('Conducteur Ordinaire')).not.toBeInTheDocument()
+    const sami = screen.getByRole('button', { name: /Sami Riahi/ })
+    expect(sami).toHaveTextContent('Compte démo · badge révoqué sur la borne')
+
+    await userEvent.click(sami)
+    expect(localStorage.getItem('voltpark.driverId')).toBe('5')
+    expect(await screen.findAllByRole('link', { name: /Réservations/ })).not.toHaveLength(0)
   })
 
   it('entering the map without an account does not select a demo account and blocks reservations', async () => {
@@ -59,20 +71,24 @@ describe('parcours', () => {
     expect(screen.queryByRole('button', { name: 'Réserver' })).not.toBeInTheDocument()
   })
 
-  it('creating an account from settings selects the new driver', async () => {
+  it('creating an account from settings selects the new driver and shows its generated badge', async () => {
     const fetchMock = mockApi((url, method, body) =>
       method === 'POST' && url.endsWith('/drivers')
-        ? json({ id: 9, ...(body as Record<string, unknown>) }, 201)
+        ? json({ id: 9, badgeId: 'TAG-006', ...(body as Record<string, unknown>) }, 201)
         : undefined,
     )
     renderApp('/parametres')
 
     await userEvent.type(screen.getByLabelText('Nom'), 'Sami Ben Ali')
     await userEvent.type(screen.getByLabelText('Email'), 'sami@voltpark.tn')
-    await userEvent.type(screen.getByLabelText('Badge RFID'), 'VP-999')
+    expect(screen.queryByLabelText('Badge RFID')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Créer le conducteur/ }))
 
-    expect(calls(fetchMock, 'POST', '/drivers')).toHaveLength(1)
+    const posts = calls(fetchMock, 'POST', '/drivers')
+    expect(posts).toHaveLength(1)
+    expect(JSON.parse(String(posts[0][1]?.body))).not.toHaveProperty('badgeId')
+    expect(await screen.findByText('Compte créé')).toBeInTheDocument()
+    expect(screen.getByText('TAG-006')).toBeInTheDocument()
     expect(localStorage.getItem('voltpark.driverId')).toBe('9')
     expect(await screen.findAllByRole('link', { name: /Historique et factures/ })).not.toHaveLength(0)
   })

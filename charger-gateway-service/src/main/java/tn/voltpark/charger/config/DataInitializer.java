@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Donnees de demonstration, inserees seulement si les tables sont vides.
+ * Donnees de demonstration, inserees seulement si elles manquent.
  * Bornes : fichier partage data/stations-tn.json (bornes reelles, Open Charge Map), avec les memes
  * identifiants et les memes statuts simules que session-service (DataInitializer).
  */
@@ -64,13 +64,20 @@ public class DataInitializer implements CommandLineRunner {
             log.info("Preloaded {} chargers (Open Charge Map stations) into charger-db", chargers.size());
         }
 
-        if (badgeRepository.count() == 0) {
-            badgeRepository.save(new AuthorizedBadge("TAG-001", "driver-1", true));
-            badgeRepository.save(new AuthorizedBadge("TAG-002", "driver-2", true));
-            badgeRepository.save(new AuthorizedBadge("TAG-003", "driver-3", true));
-            badgeRepository.save(new AuthorizedBadge("TAG-004", "driver-4", true));
+        seedBadge("TAG-001", "driver-1", true);
+        seedBadge("TAG-002", "driver-2", true);
+        seedBadge("TAG-003", "driver-3", true);
+        // Nour : badge accepte par les bornes, c'est son compte qui est bloque dans session-service
+        seedBadge("TAG-004", "driver-4", true);
+        // Sami : compte actif, mais badge revoque sur les bornes (SOAP Fault BADGE_REFUSED, 403)
+        seedBadge("TAG-005", "driver-5", false);
+    }
 
-            log.info("Preloaded default VoltPark tags into charger-db");
+    /** Badge de demonstration, ajoute seulement s'il est inconnu (une base existante n'est pas modifiee). */
+    private void seedBadge(String idTag, String driverId, boolean active) {
+        if (badgeRepository.findByIdTag(idTag).isEmpty()) {
+            badgeRepository.save(new AuthorizedBadge(idTag, driverId, active));
+            log.info("Preloaded demo badge {} (active={}) into charger-db", idTag, active);
         }
     }
 

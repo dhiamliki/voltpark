@@ -41,13 +41,11 @@ public class ChargerGatewayService {
         log.info("SOAP RemoteStartTransaction request: chargerId={}, idTag={}, connectorId={}",
                 request.getChargerId(), request.getIdTag(), request.getConnectorId());
 
-        // session-service is the source of truth for driver access; accept generated VoltPark tags
-        // even when they have not been seeded in this service's local badge table.
-        AuthorizedBadge badge = badgeRepository.findByIdTag(request.getIdTag()).orElse(null);
-        if (badge == null && (request.getIdTag() == null || !request.getIdTag().matches("TAG-\\d{3,}"))) {
-            throw new BadgeRefusedException(request.getIdTag(), "Badge non reconnu");
-        }
-        if (badge != null && !badge.isActive()) {
+        // 1. Verification du badge : connu de charger-db et actif (les badges des nouveaux conducteurs
+        //    sont enregistres par session-service avec RegisterBadge)
+        AuthorizedBadge badge = badgeRepository.findByIdTag(request.getIdTag())
+                .orElseThrow(() -> new BadgeRefusedException(request.getIdTag(), "Badge non reconnu"));
+        if (!badge.isActive()) {
             throw new BadgeRefusedException(request.getIdTag(), "Badge désactivé ou bloqué");
         }
 
@@ -116,6 +114,23 @@ public class ChargerGatewayService {
         RemoteStopTransactionResponse response = new RemoteStopTransactionResponse();
         response.setStatus(RemoteStartStopStatus.ACCEPTED);
         response.setMessage("Transaction " + request.getTransactionId() + " arrêtée avec succès sur la borne " + charger.getChargerId());
+        return response;
+    }
+
+    /**
+     * Enregistre le badge d'un nouveau conducteur (actif). Idempotent : session-service peut refaire
+     * l'appel apres un timeout ; un badge deja connu garde son etat, un badge revoque reste revoque.
+     */
+    @Transactional
+    public RegisterBadgeResponse registerBadge(RegisterBadgeRequest request) {
+        AuthorizedBadge badge = badgeRepository.findByIdTag(request.getIdTag())
+                .orElseGet(() -> badgeRepository.save(
+                        new AuthorizedBadge(request.getIdTag(), request.getDriverId(), true)));
+        log.info("SOAP RegisterBadge: idTag={}, active={}", badge.getIdTag(), badge.isActive());
+
+        RegisterBadgeResponse response = new RegisterBadgeResponse();
+        response.setIdTag(badge.getIdTag());
+        response.setActive(badge.isActive());
         return response;
     }
 

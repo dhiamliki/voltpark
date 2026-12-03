@@ -37,7 +37,7 @@ function StateRow({ tone, icon, title, children, action, live = 'polite' }: {
 
 /**
  * "Charger maintenant" : station, borne, puissance, connecteur, tarifs complets et demarrage direct
- * sans compte requis.
+ * pour le compte choisi ; sans compte, le bouton mene au choix du compte.
  */
 export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
   station: Station
@@ -45,7 +45,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
   onClose: () => void
   onChooseAnother: () => void
 }) {
-  const { driver } = useDriver()
+  const { driver, loading: driversLoading } = useDriver()
   const { start, retry, busyKey, error, pending } = useStartSession()
   const startButton = useRef<HTMLButtonElement>(null)
   const failure = error ? startErrorTitle(error) : null
@@ -95,7 +95,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
         {ref}
       </StateRow>
     )
-  } else if (failure && kind === 'badge') {
+  } else if (failure && (kind === 'badge' || kind === 'account')) {
     state = (
       <StateRow
         tone="danger"
@@ -104,7 +104,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
         title={failure.title}
         action={
           <Link to="/parametres" className="link-button" onClick={onClose}>
-            Changer de badge dans Paramètres
+            {kind === 'account' ? 'Changer de compte dans Paramètres' : 'Changer de badge dans Paramètres'}
           </Link>
         }
       >
@@ -138,7 +138,7 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
     )
   }
 
-  const refused = kind === 'badge'
+  const refused = kind === 'badge' || kind === 'account'
 
   return (
     <div className="sheet-layer">
@@ -202,10 +202,10 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
         <p className={`sheet__badge ${refused ? 'sheet__badge--refused' : ''}`}>
           <BadgeCheck size={18} strokeWidth={ICON_STROKE} aria-hidden />
           <span className="sheet__badge-label">
-            Tarif actif ({tariff.code}) · {driver?.badgeId ? <>Badge <span>{driver.badgeId}</span></> : 'Accès direct'}
+            Tarif actif ({tariff.code}) · {driver?.badgeId ? <>Badge <span>{driver.badgeId}</span></> : 'Aucun compte choisi'}
           </span>
-          <span className="sheet__badge-check" aria-label={refused ? 'refusé' : 'prêt'}>
-            {refused ? <X size={14} strokeWidth={3} /> : <Check size={14} strokeWidth={3} />}
+          <span className="sheet__badge-check" aria-label={refused ? 'refusé' : driver ? 'prêt' : 'compte requis'}>
+            {refused || !driver ? <X size={14} strokeWidth={3} /> : <Check size={14} strokeWidth={3} />}
           </span>
         </p>
 
@@ -214,9 +214,9 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
           type="button"
           className="btn btn--primary btn--block sheet__start"
           onClick={() => start(charger.id ?? '')}
-          disabled={busyKey !== null || pending != null || kind === 'charger' || kind === 'badge'}
+          disabled={(!driver && driversLoading) || busyKey !== null || pending != null || kind === 'charger' || refused}
         >
-          {starting ? 'Démarrage…' : 'Démarrer la charge'}
+          {starting ? 'Démarrage…' : driver || driversLoading ? 'Démarrer la charge' : 'Choisir un compte pour charger'}
         </button>
 
         <Link
@@ -230,7 +230,11 @@ export function ChargeSheet({ station, charger, onClose, onChooseAnother }: {
         {state ? (
           <div className="sheet__state">{state}</div>
         ) : (
-          <p className="sheet__note">Accès immédiat sans compte : démarrez la charge et suivez la puissance en direct.</p>
+          <p className="sheet__note">
+            {driver
+              ? 'Démarrez la charge et suivez la puissance en direct.'
+              : 'Un compte est nécessaire : la charge est facturée à son conducteur.'}
+          </p>
         )}
       </section>
     </div>

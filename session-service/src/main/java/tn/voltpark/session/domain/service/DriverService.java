@@ -7,6 +7,7 @@ import tn.voltpark.session.api.dto.DriverResponse;
 import tn.voltpark.session.api.error.DriverAccessDeniedException;
 import tn.voltpark.session.api.error.ResourceConflictException;
 import tn.voltpark.session.api.error.ResourceNotFoundException;
+import tn.voltpark.session.client.soap.ChargerSoapClient;
 import tn.voltpark.session.domain.model.DriverBadgeReference;
 import tn.voltpark.session.domain.model.Driver;
 import tn.voltpark.session.repository.DriverBadgeReferenceRepository;
@@ -20,19 +21,27 @@ public class DriverService {
 
     private final DriverRepository driverRepository;
     private final DriverBadgeReferenceRepository badgeReferenceRepository;
+    private final ChargerSoapClient chargerSoapClient;
 
-    public DriverService(DriverRepository driverRepository, DriverBadgeReferenceRepository badgeReferenceRepository) {
+    public DriverService(DriverRepository driverRepository, DriverBadgeReferenceRepository badgeReferenceRepository,
+                         ChargerSoapClient chargerSoapClient) {
         this.driverRepository = driverRepository;
         this.badgeReferenceRepository = badgeReferenceRepository;
+        this.chargerSoapClient = chargerSoapClient;
     }
 
+    /**
+     * Cree un conducteur avec un badge genere, et l'enregistre aupres des bornes (SOAP RegisterBadge) :
+     * elles n'acceptent que les badges connus. Passerelle injoignable : 502, rien n'est enregistre.
+     */
     @Transactional
     public DriverResponse createDriver(DriverRequest request) {
         if (driverRepository.existsByEmail(request.email())) {
             throw new ResourceConflictException("Un conducteur avec cet email existe déjà: " + request.email());
         }
         Driver driver = new Driver(request.name(), request.email(), generateBadgeId(), request.phoneNumber());
-        Driver saved = driverRepository.save(driver);
+        Driver saved = driverRepository.saveAndFlush(driver);
+        chargerSoapClient.registerBadge(saved.getBadgeId(), "driver-" + saved.getId());
         return toResponse(saved);
     }
 
@@ -80,10 +89,11 @@ public class DriverService {
 
     public static void requireChargingAccess(Driver driver) {
         if (driver.isBlocked()) {
-            throw new DriverAccessDeniedException("Ce conducteur est bloqué");
+            throw new DriverAccessDeniedException(DriverAccessDeniedException.DRIVER_BLOCKED, "Ce conducteur est bloqué");
         }
         if (!driver.isBadgeActive()) {
-            throw new DriverAccessDeniedException("Le badge RFID de ce conducteur est désactivé");
+            throw new DriverAccessDeniedException(DriverAccessDeniedException.BADGE_DISABLED,
+                    "Le badge RFID de ce conducteur est désactivé");
         }
     }
 

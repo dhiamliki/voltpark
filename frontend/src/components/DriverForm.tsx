@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
+import type { Driver } from '../api/voltpark'
 import { useDriver } from '../state/DriverContext'
 import { ErrorBanner } from './ui'
 
-/** Creation d'un conducteur ; les erreurs de validation de l'API s'affichent sous chaque champ. */
-export function DriverForm({ onCreated, onCancel }: { onCreated?: () => void; onCancel?: () => void }) {
+/** Creation d'un conducteur (le badge est genere par le serveur) ; les erreurs de validation de l'API s'affichent sous chaque champ. */
+export function DriverForm({ onCreated, onCancel }: { onCreated?: (driver: Driver) => void; onCancel?: () => void }) {
   const { createDriver } = useDriver()
-  const [values, setValues] = useState({ name: '', email: '', badgeId: '', phoneNumber: '' })
+  const [values, setValues] = useState({ name: '', email: '', phoneNumber: '' })
   const [error, setError] = useState<ApiError | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -18,8 +19,8 @@ export function DriverForm({ onCreated, onCancel }: { onCreated?: () => void; on
     setSaving(true)
     setError(null)
     try {
-      await createDriver({ ...values, phoneNumber: values.phoneNumber || undefined })
-      onCreated?.()
+      const created = await createDriver({ ...values, phoneNumber: values.phoneNumber || undefined })
+      onCreated?.(created)
     } catch (e) {
       setError(e instanceof ApiError ? e : new ApiError(0, String(e)))
     } finally {
@@ -42,11 +43,6 @@ export function DriverForm({ onCreated, onCancel }: { onCreated?: () => void; on
         <span className="field__label">Email</span>
         <input className="input" type="email" value={values.email} onChange={update('email')} autoComplete="email" />
         {fieldError('email')}
-      </label>
-      <label className="field">
-        <span className="field__label">Badge RFID</span>
-        <input className="input" value={values.badgeId} onChange={update('badgeId')} placeholder="Numéro de badge RFID" />
-        {fieldError('badgeId')}
       </label>
       <label className="field">
         <span className="field__label">Téléphone (optionnel)</span>

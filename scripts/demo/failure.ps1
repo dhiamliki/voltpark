@@ -1,6 +1,8 @@
 # Demonstration des erreurs et des pannes, via l'API Gateway :
-#   A. compte conducteur bloque : session-service repond 403 avant l'appel SOAP :
-#      pas de nouvel essai, pas de PENDING_START, le circuit breaker reste ferme.
+#   A. deux refus differents, tous deux 403 :
+#      - compte bloque par l'administration : session-service refuse avant l'appel SOAP ;
+#      - badge revoque sur les bornes : SOAP Fault BADGE_REFUSED, reponse metier de la borne :
+#        pas de nouvel essai, pas de PENDING_START, le circuit breaker reste ferme.
 #   B. charger-gateway-service arrete : nouveaux essais avec backoff, puis la session passe
 #      en PENDING_START ; une fois le service revenu, POST /sessions/{id}/start-attempts la demarre.
 #   C. energy-service arrete a l'arret d'une session : la session est cloturee et la facture
@@ -17,18 +19,40 @@ $DriverId = Get-DriverId $Badge
 $BlockedDriver = (Invoke-Api GET "/drivers").Json | Where-Object { $_.blocked } | Select-Object -First 1
 if (-not $BlockedDriver) { Stop-Demo "aucun conducteur bloque" }
 $BlockedId = $BlockedDriver.id
-Write-Info "conducteur id=$DriverId (badge $Badge), conducteur bloque id=$BlockedId, borne $Charger"
+$RevokedId = Get-DriverId "TAG-005"
+Write-Info "conducteur id=$DriverId (badge $Badge), compte bloque id=$BlockedId, badge revoque id=$RevokedId, borne $Charger"
 
-# ---------------------------------------------------------------- A
-Write-Step "A1. Compte bloque, 3 demarrages : attendu 403 par session-service, avant l'appel SOAP"
-for ($attempt = 1; $attempt -le 3; $attempt++) {
-    $r = Invoke-Api POST "/sessions" @{ driverId = $BlockedId; chargerId = $Charger }
+# Demarrage qui doit etre refuse : 403 avec ce errorCode, sinon la demonstration s'arrete.
+function Assert-Refused($Id, [string]$ErrorCode) {
+    $r = Invoke-Api POST "/sessions" @{ driverId = $Id; chargerId = $Charger }
     Write-Info "$($r.Json.errorCode) : $($r.Json.detail)"
+    if ($r.Code -ne 403 -or $r.Json.errorCode -ne $ErrorCode) { Stop-Demo "attendu 403 $ErrorCode" }
 }
 
-Write-Step "A2. Demarrage normal juste apres : attendu ACTIVE (le circuit n'a pas ete ouvert par les refus)"
+# Nombre de demandes SOAP recues par la passerelle pour ce badge (journaux du conteneur).
+function Get-SoapCount([string]$IdTag) {
+    @(cmd /c "docker logs charger-gateway-service 2>&1" | Select-String "SOAP RemoteStartTransaction request: .*idTag=$IdTag,").Count
+}
+
+# ---------------------------------------------------------------- A
+Write-Step "A1. Compte bloque par l'administration : attendu 403 DRIVER_BLOCKED, sans appel SOAP"
+$before = Get-SoapCount $BlockedDriver.badgeId
+Assert-Refused $BlockedId "DRIVER_BLOCKED"
+$soap = (Get-SoapCount $BlockedDriver.badgeId) - $before
+Write-Info "demandes SOAP recues par la passerelle : $soap"
+if ($soap -ne 0) { Stop-Demo "la borne n'aurait pas du etre appelee" }
+
+Write-Step "A2. Badge revoque sur la borne, 3 demarrages : attendu SOAP Fault BADGE_REFUSED -> 403, jamais reessaye"
+$before = Get-SoapCount "TAG-005"
+for ($attempt = 1; $attempt -le 3; $attempt++) { Assert-Refused $RevokedId "BADGE_REFUSED" }
+$soap = (Get-SoapCount "TAG-005") - $before
+Write-Info "demandes SOAP recues par la passerelle : $soap (3 demarrages, aucun nouvel essai)"
+if ($soap -ne 3) { Stop-Demo "attendu 3 demandes SOAP" }
+
+Write-Step "A3. Demarrage normal juste apres : attendu ACTIVE (le circuit n'a pas ete ouvert par les refus)"
 $r = Invoke-Api POST "/sessions" @{ driverId = $DriverId; chargerId = $Charger }
 Write-Info "session id=$($r.Json.id), statut $($r.Json.status)"
+if ($r.Json.status -ne "ACTIVE") { Stop-Demo "le circuit breaker devrait etre ferme" }
 Stop-Session $r.Json.id | Out-Null
 Write-Info "session arretee"
 

@@ -53,8 +53,10 @@ const STATUS_MESSAGES: Record<number, string> = {
   504: 'Le service a mis trop de temps à répondre.',
 }
 
-/** Refus de la borne (SOAP Fault), tels que renvoyes dans errorCode. */
+/** Refus au demarrage, tels que renvoyes dans errorCode : session-service (DRIVER_BLOCKED, BADGE_DISABLED) ou borne (SOAP Fault). */
 const ERROR_CODE_MESSAGES: Record<string, string> = {
+  DRIVER_BLOCKED: 'Compte bloqué par l’administration.',
+  BADGE_DISABLED: 'Badge désactivé par l’administration.',
   BADGE_REFUSED: 'Badge refusé par la borne.',
   CHARGER_OCCUPIED: 'La borne est déjà occupée.',
   CHARGER_NOT_FOUND: 'Cette borne est inconnue de la passerelle.',

@@ -1,4 +1,5 @@
 package tn.voltpark.admin.api;
 
-public record AdminBadgeStatusRequest(boolean active) {
+/** Boolean et non boolean : un champ absent reste null et est refuse par session-service (400). */
+public record AdminBadgeStatusRequest(Boolean active) {
 }

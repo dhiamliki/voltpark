@@ -19,6 +19,7 @@ function renderSheet(onChooseAnother = vi.fn()) {
               path="/"
               element={<ChargeSheet station={s} charger={s.chargers![0] as Charger} onClose={vi.fn()} onChooseAnother={onChooseAnother} />}
             />
+            <Route path="/parametres" element={<p>Choix du compte</p>} />
             <Route path="/charge" element={<p>Page Ma charge</p>} />
           </Routes>
         </ChargeProvider>
@@ -53,6 +54,17 @@ describe('ChargeSheet (Charger maintenant)', () => {
     expect(await screen.findByText('Page Ma charge')).toBeInTheDocument()
     const [, init] = calls(fetchMock, 'POST', '/sessions')[0]
     expect(JSON.parse(String(init?.body))).toEqual({ driverId: 2, chargerId: 'CP-460375-1' })
+  })
+
+  it('without an account nothing is started: the button leads to the account selection', async () => {
+    localStorage.removeItem('voltpark.driverId')
+    const fetchMock = mockApi()
+    renderSheet()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Choisir un compte pour charger' }))
+
+    expect(await screen.findByText('Choix du compte')).toBeInTheDocument()
+    expect(calls(fetchMock, 'POST', '/sessions')).toHaveLength(0)
   })
 
   it('a charger reserved by someone else is explained inside the sheet with the next action', async () => {
@@ -93,8 +105,24 @@ describe('ChargeSheet (Charger maintenant)', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Démarrer la charge/ }))
 
-    expect(await screen.findByText('Badge refusé')).toBeInTheDocument()
+    expect(await screen.findByText('Badge refusé par la borne')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Changer de badge dans Paramètres' })).toHaveAttribute('href', '/parametres')
+  })
+
+  it('an account blocked by the administration is not shown as a refused badge', async () => {
+    mockApi((url, method) =>
+      method === 'POST' && url.endsWith('/sessions')
+        ? json({ type: 'https://voltpark.tn/errors/driver-access-denied', status: 403, detail: 'Ce conducteur est bloqué', errorCode: 'DRIVER_BLOCKED' }, 403)
+        : undefined,
+    )
+    renderSheet()
+    await screen.findByText('TAG-002')
+
+    await userEvent.click(screen.getByRole('button', { name: /Démarrer la charge/ }))
+
+    expect(await screen.findByText('Compte bloqué')).toBeInTheDocument()
+    expect(screen.queryByText(/Badge refusé/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Changer de compte dans Paramètres' })).toHaveAttribute('href', '/parametres')
   })
 
   it('PENDING_START stays in the sheet with Réessayer', async () => {
