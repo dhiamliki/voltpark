@@ -10,7 +10,16 @@ Le projet assemble trois styles d'API :
 - **SOAP** : les anciennes bornes, qui ne parlent qu'un protocole SOAP inspiré d'OCPP 1.5, derrière une passerelle dédiée ;
 - **gRPC** : les mesures d'énergie envoyées en continu par les bornes, le suivi en direct et le bilan de chaque session.
 
-![Carte : prochaine étape, filtres, fiche de la station avec « Charger maintenant »](docs/screenshots/carte.png)
+## Aperçu
+
+| Carte | Ma charge |
+|---|---|
+| ![Carte des stations](docs/screenshots/carte.png)<br>Les stations réelles et la fiche d'une station | ![Charge en direct](docs/screenshots/live.png)<br>Puissance, énergie et batterie en direct (gRPC → SSE) |
+| ![Charge terminée](docs/screenshots/receipt.png)<br>**Charge terminée** : la facture calculée HP / HC | ![Console d'administration](docs/screenshots/admin.png)<br>**Administration** : indicateurs et revenus par station |
+
+| Carte (téléphone) | Ma charge (téléphone) | Charge terminée (téléphone) |
+|---|---|---|
+| ![Carte sur téléphone](docs/screenshots/carte-mobile.png)<br>Trouver une borne | ![Ma charge sur téléphone](docs/screenshots/live-mobile.png)<br>Suivre la charge | ![Reçu sur téléphone](docs/screenshots/receipt-mobile.png)<br>Récapitulatif et montant |
 
 ## Démarrage rapide
 
@@ -81,7 +90,7 @@ Les bornes n'acceptent **que** les badges présents et actifs dans `charger-db` 
                                                                  v
    +-------------------------+   SOAP (WebServiceTemplate)  +-----------------+   gRPC unaire GetSessionEnergy
    | charger-gateway-service | <--------------------------- | session-service | ---------------------------+
-   |  SOAP :8082             |   RemoteStart/Stop, Status   |  REST :8081     | <-----------------------+   |
+   |  SOAP :8082             |   RemoteStart/Stop, Status,  |  REST :8081     | <-----------------------+   |
    +-------------------------+                              +-----------------+  gRPC WatchSession     |   |
                | REST interne POST/DELETE /api/simulations         | SSE /sessions/{id}/live (flux)  |   v
                v                                                   +---------> frontend   +----------------+
@@ -102,7 +111,7 @@ Les bornes n'acceptent **que** les badges présents et actifs dans `charger-db` 
 | `api-gateway` | point d'entrée unique, CORS, retry, circuit breaker, `X-Request-Id` | Spring Cloud Gateway | 8080 | aucune |
 | `session-service` | conducteurs, stations, bornes, réservations, sessions, factures | REST `/api/v1` | 8081 | `session-db` |
 | `admin-frontend` | console d'administration (React, TypeScript, Vite, servie par nginx) | client HTTP `/api/admin` | 3001 | aucune |
-| `admin-service` | agrégation du tableau de bord et proxy des opérations d'administration | REST `/api/admin` | 8090 | aucune (délègue à `session-service`) |
+| `admin-service` | tableau de bord (agrégation) et opérations d'administration : conducteurs, stations, bornes | REST `/api/admin` | 8090 | aucune (délègue à `session-service`) |
 | `charger-gateway-service` | passerelle vers les bornes SOAP (contract-first) | SOAP | 8082 | `charger-db` |
 | `energy-service` | mesures d'énergie, heures pleines / creuses, suivi en direct | gRPC (+ actuator HTTP) | 9090 (8083) | `energy-db` |
 | `charger-simulator` | bornes simulées : une mesure par seconde pendant une charge | client gRPC | non publié (8084 interne) | aucune |
@@ -110,8 +119,8 @@ Les bornes n'acceptent **que** les badges présents et actifs dans `charger-db` 
 Appels entre services (tous par le DNS Docker Compose, réseau `voltpark-net`) :
 
 1. frontend → api-gateway → session-service : **REST** (HTTP/JSON) ;
-2. admin-frontend → admin-service → session-service : **REST** pour le tableau de bord, les conducteurs et leurs tags ;
-3. session-service → charger-gateway-service : **SOAP** (`RemoteStartTransaction`, `RemoteStopTransaction`, `GetChargerStatus`, `RegisterBadge`) ;
+2. admin-frontend → admin-service → session-service : **REST** pour le tableau de bord et la gestion des conducteurs, stations et bornes ;
+3. session-service → charger-gateway-service : **SOAP** (`RemoteStartTransaction`, `RemoteStopTransaction`, `GetChargerStatus`, `RegisterBadge`, `RegisterCharger`) ;
 4. session-service → energy-service : **gRPC** unaire `GetSessionEnergy` (bilan à l'arrêt) et server streaming `WatchSession` (relayé au navigateur en Server-Sent Events sur `GET /api/v1/sessions/{id}/live`) ;
 5. charger-gateway-service → charger-simulator : REST interne, avec la puissance maximale de la borne (`maxPowerKw`) ;
 6. charger-simulator → energy-service : **gRPC** client streaming `StreamMeterValues`.
@@ -130,10 +139,28 @@ Tous les contrats sont dans [`contracts/`](contracts/) ; les copies utilisées p
 
 ### API REST (session-service)
 
+**CRUD par ressource** (sous `/api/v1`, toutes les erreurs en ProblemDetail) :
+
+| | `/drivers` | `/stations` | `/chargers` |
+|---|---|---|---|
+| **POST** | 201 + `Location` ; 400, 409 (e-mail), 502 | 201 + `Location` ; 400 | 201 + `Location` ; 400, 404 (station), 409 (identifiant), 502 |
+| **GET** (liste) | 200 | 200 | 200 |
+| **GET** `/{id}` | 200 ; 400, 404 | 200 ; 400, 404 | 200 ; 404 |
+| **PATCH** `/{id}` | 200 ; 400, 404, 409 (e-mail ou badge) | 200 ; 400, 404 | 200 ; 400, 404, 409 (statut pendant une session), 502 |
+| **DELETE** `/{id}` | 204 ; 404, 409 (charge en cours ou réservation à venir) | 204 ; 404, 409 (a encore des bornes) | 204 ; 404, 409 (session en cours ou réservation à venir), 502 |
+| **Autres** | `PATCH /{id}/block`, `/{id}/badge` : 200 ; 400, 404 | `GET /{id}/chargers` : 200 ; 404 | `GET /{id}/live-status` : 200 ; 404 |
+
+- `PUT` n'existe pas (405) : les modifications sont des `PATCH`. Pour une station ou une borne, un champ absent n'est pas modifié ; pour un conducteur, nom et e-mail sont obligatoires.
+- Le statut d'une borne se change en `AVAILABLE` ou `OUT_OF_SERVICE` (renvoyé comme `UNAVAILABLE`) ; `OCCUPIED` et `CHARGING` sont gérés par les sessions.
+- **Suppression logique** : la ligne est gardée (`deleted`) mais n'est plus visible. Les sessions et factures passées restent consultables et les revenus ne changent pas. Un conducteur supprimé est anonymisé et son e-mail redevient libre ; l'identifiant d'une borne supprimée peut être recréé.
+- 502 : la passerelle SOAP est injoignable, l'opération est annulée.
+
+**Autres opérations** :
+
 | Action | Requête | Réponse |
 |---|---|---|
-| Lister / lire | `GET /api/v1/drivers`, `/stations`, `/stations/{id}/chargers`, `/chargers`, `/reservations?driverId=`, `/sessions?driverId=`, `/invoices?driverId=` | 200 |
-| Créer (conducteur, station, borne, réservation) | `POST /api/v1/drivers`, `/stations`, `/chargers`, `/reservations` | 201 + en-tête `Location` ; un conducteur reçoit automatiquement un tag unique (`TAG-000`, `TAG-006`, …), 502 si la passerelle SOAP est injoignable |
+| Lister | `GET /api/v1/reservations?driverId=`, `/sessions?driverId=`, `/invoices?driverId=` | 200 |
+| Créer une réservation | `POST /api/v1/reservations` | 201 + en-tête `Location` ; 403, 404, 409 (créneau déjà réservé) |
 | Bloquer / débloquer un conducteur | `PATCH /api/v1/drivers/{id}/block` avec `{"blocked":true}` ou `{"blocked":false}` | 200 avec l'état du conducteur |
 | Activer / désactiver son tag RFID | `PATCH /api/v1/drivers/{id}/badge` avec `{"active":true}` ou `{"active":false}` | 200 avec l'état du tag |
 | Annuler une réservation | `DELETE /api/v1/reservations/{id}` | 204 |
@@ -149,7 +176,7 @@ Toutes les erreurs sont au format ProblemDetail (RFC 7807, `application/problem+
 
 ### Console d'administration
 
-L'interface React est servie sur **http://localhost:3001** ; elle utilise `admin-service` (port 8090), qui délègue les opérations à `session-service`. La console comprend les pages routées **Dashboard**, **Conducteurs**, **Stations** et **Facturation**. La page Conducteurs permet de rechercher/filtrer les comptes, de créer un conducteur (sans saisir de tag), de bloquer/débloquer un compte et d'activer/désactiver son tag RFID dans session-service.
+L'interface React est servie sur **http://localhost:3001** ; elle utilise `admin-service` (port 8090), qui délègue les opérations à `session-service`. La console comprend les pages routées **Dashboard**, **Conducteurs**, **Stations** et **Facturation**. La page Conducteurs permet de rechercher/filtrer les comptes, de créer un conducteur (sans saisir de tag), de le modifier ou le supprimer, de bloquer/débloquer un compte et d'activer/désactiver son tag RFID dans session-service. La page Stations permet de modifier et supprimer les stations et les bornes. Chaque suppression demande une confirmation ; un refus (409, 502…) affiche le message du ProblemDetail.
 
 | Action d'administration | Requête |
 |---|---|
@@ -157,10 +184,13 @@ L'interface React est servie sur **http://localhost:3001** ; elle utilise `admin
 | Créer un conducteur ; le tag est attribué par session-service | `POST /api/admin/drivers` |
 | Bloquer / débloquer un conducteur | `PATCH /api/admin/drivers/{id}/block` avec `{"blocked":true}` ou `{"blocked":false}` |
 | Activer / désactiver son tag | `PATCH /api/admin/drivers/{id}/badge` avec `{"active":true}` ou `{"active":false}` |
+| Modifier / supprimer | `PATCH` et `DELETE` sur `/api/admin/drivers/{id}`, `/stations/{id}`, `/chargers/{id}` |
 
 Les revenus sont regroupés par identifiant de station et affichés avec la ville : deux stations s'appellent « Route Nationale 1 ».
 
-![Console d'administration : tableau de bord](docs/screenshots/admin.png)
+![Gestion des conducteurs](docs/screenshots/admin-crud.png)
+
+*Gestion des conducteurs : bloquer, désactiver le tag, modifier, supprimer.*
 
 admin-service limite chaque appel à session-service (connexion 2 s, lecture 5 s : `ADMIN_CONNECT_TIMEOUT_MS`, `ADMIN_READ_TIMEOUT_MS`) et répond toujours en ProblemDetail : erreur de session-service transmise telle quelle (400, 404, 409, 502…), 503 s'il est injoignable, 504 s'il est trop lent. Les origines CORS viennent de `ADMIN_CORS_ALLOWED_ORIGINS` (par défaut la console, sur `ADMIN_FRONTEND_HOST_PORT`, et `http://localhost:5173`).
 
@@ -178,7 +208,17 @@ Codes de statut : `NOT_FOUND` (session inconnue), `INVALID_ARGUMENT` (mesure inv
 
 ### SOAP (charger-gateway-service)
 
-Opérations `RemoteStartTransaction`, `RemoteStopTransaction`, `GetChargerStatus`, `RegisterBadge` (badge d'un nouveau conducteur) ; SOAP Faults `CHARGER_NOT_FOUND`, `CHARGER_OCCUPIED`, `BADGE_REFUSED`, `TRANSACTION_MISMATCH` (transformées par session-service en 404 / 409 / 403 / 409).
+| Opération | Appelée par session-service | Remarques |
+|---|---|---|
+| `RemoteStartTransaction` | au démarrage d'une session | badge connu et actif, borne en service et libre |
+| `RemoteStopTransaction` | à l'arrêt | seule la transaction en cours peut être arrêtée |
+| `GetChargerStatus` | `GET /chargers/{id}/live-status` | |
+| `RegisterBadge` | à la création d'un conducteur | idempotent ; ne réactive pas un badge révoqué |
+| `RegisterCharger` | à la création, modification et suppression d'une borne | idempotent ; un champ absent n'est pas modifié ; `active=false` met hors service ou retire la borne |
+
+Une seule opération suffit pour les bornes : supprimer revient à la déclarer avec `active=false` (ses anciennes transactions restent dans `charger-db`). Une borne créée par l'API peut donc charger tout de suite.
+
+SOAP Faults : `CHARGER_NOT_FOUND` (404), `CHARGER_OCCUPIED` (409), `CHARGER_OUT_OF_SERVICE` (409), `BADGE_REFUSED` (403), `TRANSACTION_MISMATCH` (409) ; entre parenthèses, la réponse de session-service.
 
 ## Résilience
 
@@ -186,8 +226,8 @@ Opérations `RemoteStartTransaction`, `RemoteStopTransaction`, `GetChargerStatus
 |---|---|---|---|
 | navigateur → api-gateway | 15 s par requête | — | message « Le serveur ne répond pas » |
 | api-gateway → session-service | connexion 2 s, réponse 10 s | GET seulement : 2 nouveaux essais ; circuit breaker `sessionService` | 503 ProblemDetail |
-| session-service → charger-gateway (SOAP) | connexion 3 s, lecture 3 s | 3 essais (300 puis 600 ms) sur les pannes, jamais sur une SOAP Fault ; circuit breaker | session `PENDING_START`, « Réessayer » |
-| session-service → charger-gateway (SOAP `RegisterBadge`) | connexion 3 s, lecture 3 s | comme ci-dessus (opération idempotente) | 502, conducteur non créé |
+| session-service → charger-gateway (SOAP) | connexion 2 s, lecture 3 s | 3 essais (300 puis 600 ms) sur les pannes, jamais sur une SOAP Fault ; circuit breaker | session `PENDING_START`, « Réessayer » |
+| session-service → charger-gateway (SOAP `RegisterBadge`, `RegisterCharger`) | connexion 2 s, lecture 3 s | comme ci-dessus (opérations idempotentes) | 502, rien n'est modifié |
 | admin-service → session-service | connexion 2 s, lecture 5 s | — | 503 (injoignable) ou 504 (trop lent) |
 | session-service → energy-service (gRPC) | deadline 2 s | nouveaux essais sur `UNAVAILABLE` ; circuit breaker `energyService` | facture `PENDING_ENERGY`, « Recalculer » |
 | charger-gateway → simulateur | connexion 1 s, lecture 3 s | — | la transaction SOAP est acceptée quand même (erreur journalisée) |
@@ -204,17 +244,14 @@ Démonstration : `scripts/demo/failure.ps1` (ou `.sh`) arrête puis relance `cha
 
 Parcours : **carte → Charger maintenant → Ma charge → Arrêter → Charge terminée**, avec les réservations et l'historique des factures à côté.
 
-| Accueil | Charger maintenant | Ma charge | Charge terminée |
-|---|---|---|---|
-| ![Accueil : présentation et comptes de démonstration](docs/screenshots/welcome.png) | ![Panneau « Charger maintenant »](docs/screenshots/sheet.png) | ![Charge en cours, simulation ×60](docs/screenshots/live.png) | ![Récapitulatif après l'arrêt](docs/screenshots/receipt.png) |
+| Accueil | Charger maintenant |
+|---|---|
+| ![Accueil](docs/screenshots/welcome.png)<br>Présentation et les 5 comptes de démonstration | ![Charger maintenant](docs/screenshots/sheet.png)<br>Borne, prix et badge avant le démarrage |
+| ![Badge refusé par la borne](docs/screenshots/sheet-revoked.png)<br>**Badge refusé** : Sami Riahi, SOAP Fault `BADGE_REFUSED` | ![Démarrage en attente](docs/screenshots/sheet-pending.png)<br>**Démarrage en attente** : passerelle SOAP arrêtée, « Réessayer » |
+| ![Carte pendant une charge](docs/screenshots/carte-live.png)<br>**Carte** pendant une charge | ![Réservations](docs/screenshots/reservations.png)<br>**Réservations** : créer, démarrer, annuler |
+| ![Historique](docs/screenshots/historique.png)<br>**Historique** des sessions | ![Factures](docs/screenshots/factures.png)<br>**Factures** émises |
 
-| Badge refusé | Borne occupée | Démarrage en attente | Réservations |
-|---|---|---|---|
-| ![Sami Riahi : badge refusé par la borne](docs/screenshots/sheet-revoked.png) | ![Borne occupée, choisir une autre borne](docs/screenshots/sheet-occupied.png) | ![Passerelle arrêtée, réessayer](docs/screenshots/sheet-pending.png) | ![Réservations](docs/screenshots/reservations.png) |
-
-| Téléphone : accueil | Carte | Charger maintenant | Ma charge | Reçu | Historique |
-|---|---|---|---|---|---|
-| ![Accueil sur téléphone](docs/screenshots/welcome-mobile.png) | ![Carte sur téléphone](docs/screenshots/carte-live-mobile.png) | ![Feuille du bas](docs/screenshots/sheet-mobile.png) | ![Ma charge sur téléphone](docs/screenshots/live-mobile.png) | ![Reçu sur téléphone](docs/screenshots/receipt-mobile.png) | ![Historique sur téléphone](docs/screenshots/historique-mobile.png) |
+<img src="docs/screenshots/welcome-mobile.png" alt="Accueil sur téléphone" width="260"><br>Les comptes de démonstration sur téléphone
 
 - **Carte** : « Prochaine étape », filtres (Toutes, Autoroute A1, Grand Tunis, Sfax), épingles par état (éclair = libre, horloge = occupée, croix = hors service), fiche de la station (compteurs de bornes, prix HP / HC, « Charger maintenant », « Réserver pour plus tard »). Sans accès aux tuiles, la carte est remplacée par la liste des stations.
 - **Charger maintenant** : borne, puissance, connecteur, prix, badge, puis « Démarrer la charge ». Badge refusé, borne occupée ou réservée, démarrage en attente : une ligne d'état avec l'action suivante (changer de compte ou de badge, choisir une autre borne, réessayer).
@@ -226,16 +263,28 @@ Toutes les couleurs et tailles sont des variables CSS (`frontend/src/styles/them
 
 ## Tests
 
-| Suite | Commande (dans le dossier du service) | Contenu |
-|---|---|---|
-| session-service | `mvn test` | tarification, réservations, client SOAP (résilience), client gRPC, intégration REST (MockMvc), contrat OpenAPI |
-| admin-service | `mvn test` | API d'administration (MockMvc) avec un faux session-service : agrégation, erreurs, délais, CORS |
-| admin-frontend | `npm ci && npm test && npm run build` | Vitest + Testing Library (pages Conducteurs et Facturation), vérification TypeScript et build Vite |
-| charger-gateway-service | `mvn test` | intégration SOAP (MockWebServiceClient), badges stricts et `RegisterBadge`, transactions, données des bornes |
-| energy-service | `mvn test` | heures pleines / creuses, validation des mesures, intégration gRPC (serveur en mémoire) |
-| api-gateway | `mvn test` | routes, `X-Request-Id`, en-têtes `X-Forwarded-*`, CORS, retry des GET seulement, fallback 503, flux SSE sans délai global |
-| charger-simulator | `mvn test` | profil de charge (puissance de la borne), API start/stop, flux gRPC |
-| frontend | `npm ci && npm test` | Vitest + Testing Library (parcours, panneau, récapitulatif, historique, client HTTP) |
+| Suite | Commande (dans le dossier du service) | Tests | Contenu |
+|---|---|---|---|
+| session-service | `mvn test` | 72 | CRUD, tarification, réservations, client SOAP (résilience), client gRPC, intégration REST (MockMvc), contrat OpenAPI |
+| charger-gateway-service | `mvn test` | 20 | intégration SOAP (MockWebServiceClient), badges stricts, `RegisterBadge`, `RegisterCharger`, transactions, données des bornes |
+| energy-service | `mvn test` | 13 | heures pleines / creuses, validation des mesures, intégration gRPC (serveur en mémoire) |
+| api-gateway | `mvn test` | 15 | routes, `X-Request-Id`, en-têtes `X-Forwarded-*`, CORS, retry des GET seulement, fallback 503, flux SSE sans délai global |
+| charger-simulator | `mvn test` | 9 | profil de charge (puissance de la borne), API start/stop, flux gRPC |
+| admin-service | `mvn test` | 12 | API d'administration (MockMvc) avec un faux session-service : agrégation, modification, suppression, erreurs, délais, CORS |
+| frontend | `npm ci && npm test` | 44 | Vitest + Testing Library (parcours, panneau, récapitulatif, historique, client HTTP) |
+| admin-frontend | `npm ci && npm test && npm run build` | 6 | Vitest + Testing Library (conducteurs, stations, facturation), vérification TypeScript et build Vite |
+| Postman | voir ci-dessous | 77 requêtes, 160 vérifications | toute l'API REST et SOAP sur la stack démarrée |
+
+**Postman** : importer `postman/VoltPark.postman_collection.json` et `postman/VoltPark.postman_environment.json`, puis lancer la collection dans l'ordre (dossiers Drivers, Stations, Chargers, Reservations, Sessions, Invoices, Errors, SOAP, Cleanup). Sans Postman, avec newman (stack démarrée) :
+
+```bash
+docker run --rm -v "$PWD/postman:/etc/newman" --add-host=host.docker.internal:host-gateway postman/newman \
+  run VoltPark.postman_collection.json -e VoltPark.postman_environment.json \
+  --env-var baseUrl=http://host.docker.internal:8080/api/v1 \
+  --env-var soapUrl=http://host.docker.internal:8082/ws
+```
+
+`host.docker.internal` remplace `localhost` vu du conteneur ; adapter `8080` si `GATEWAY_HOST_PORT` est changé.
 
 Sans Maven ni Java installés, par exemple :
 
@@ -244,7 +293,7 @@ docker run --rm -v "$PWD/session-service:/app" -w /app maven:3.9-eclipse-temurin
 ```
 
 Développement local : Java 17, Maven 3.9, Node 22. Le frontend se lance avec `cd frontend && npm ci && npm run dev` (http://localhost:5173, API sur `VITE_API_BASE_URL`, par défaut `/api/v1`, transmis à http://localhost:8080 par le serveur de développement).
-La console d'administration se lance avec `cd admin-frontend && npm ci && npm run dev` ; son build de production se vérifie avec `npm run build`.
+La console d'administration se lance avec `cd admin-frontend && npm ci && npm run dev` ; ses tests et son build se vérifient avec `npm test` et `npm run build`.
 
 **Intégration continue** (`.github/workflows/ci.yml`, à chaque push et pull request vers `main`) : `mvn -B verify` pour chaque service Java, `npm test` et `npm run build` pour le frontend et la console d'administration, puis vérification des contrats, démarrage de toute la stack et parcours `scripts/demo/full-flow.sh` de bout en bout et appel de la console d'administration.
 
@@ -271,7 +320,7 @@ Toute la configuration passe par des variables d'environnement, lues dans `.env`
 
 - **Un port est déjà pris** (`Bind for 0.0.0.0:8080 failed`) : changer le port concerné dans `.env` (`GATEWAY_HOST_PORT=18080`, par exemple), puis `docker compose up -d --build --wait`. Le frontend et le CORS suivent automatiquement ; les scripts de démonstration lisent `GATEWAY_HOST_PORT` dans `.env`.
 - **« Impossible de joindre le serveur »** dans l'application : vérifier `docker compose ps` (tous `healthy`) ; si `VITE_API_BASE_URL` a été défini dans `.env`, il doit pointer vers le port de la gateway.
-- **Repartir de zéro** (données de démonstration, ou base créée par une ancienne version) : `docker compose down -v` puis `docker compose up -d --build --wait`. C'est nécessaire si des conducteurs ont été créés avant l'enregistrement des badges (`RegisterBadge`) : leurs badges ne sont pas connus des bornes. Hibernate (`ddl-auto: update`) n'élargit pas les contraintes des colonnes de statut d'une base existante.
+- **Repartir de zéro** (données de démonstration, ou base créée par une ancienne version) : `docker compose down -v` puis `docker compose up -d --build --wait`. C'est nécessaire si des conducteurs ont été créés avant l'enregistrement des badges (`RegisterBadge`) : leurs badges ne sont pas connus des bornes. De même pour les bornes créées par l'API avant `RegisterCharger`. Hibernate (`ddl-auto: update`) n'élargit pas les contraintes des colonnes de statut d'une base existante.
 - **La carte est grise ou remplacée par une liste** : pas d'accès aux tuiles Esri (Internet) ; le reste de l'application fonctionne.
 - **Logs d'un service** : `docker compose logs -f session-service` (chaque requête de la gateway porte un `X-Request-Id`, affiché aussi dans les messages d'erreur de l'application : « Réf. … »).
 - **Docker Desktop renvoie une erreur 500 sur `/_ping` ou Compose ne joint pas le daemon (Linux)** : redémarrer le service utilisateur avec `systemctl --user restart docker-desktop`, attendre que Docker soit prêt, puis vérifier `docker --context desktop-linux info`. Relancer ensuite Compose, par exemple `docker --context desktop-linux compose -p voltpark up -d --build --wait`. Un redémarrage du service ne supprime pas les volumes de données.
