@@ -1,12 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, FileText, Leaf as LeafIcon, Wallet, Zap } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, FileText } from 'lucide-react'
 import { pluralize } from '../lib/plural'
 import type { Invoice, Session, Station } from '../api/voltpark'
-import { Leaf } from '../components/Illustrations'
 import { RequireDriver } from '../components/sessionParts'
-import { StatusIconOnly, StatusPill } from '../components/StatusPill'
-import { CardSkeleton, EmptyState, ICON_STROKE, Metric, MetricStrip, PageHeader } from '../components/ui'
+import { StatusPill } from '../components/StatusPill'
+import { DataSkeleton, EmptyState, ICON_STROKE, Metric, MetricStrip, PageHeader, Qty } from '../components/ui'
 import { chargerLabel, formatDate, formatDuration, formatKwh, formatMoney, shortName } from '../lib/format'
 import { pageMeta } from '../lib/pages'
 import { chargeSeconds, isFinished, monthSummary } from '../lib/stats'
@@ -25,10 +24,10 @@ function MonthMetrics({ sessions, invoices }: { sessions: Session[]; invoices: I
   const month = monthSummary(sessions, invoices)
   return (
     <MetricStrip label="Ce mois">
-      <Metric icon={<Zap size={20} strokeWidth={2} fill="currentColor" />} label="kWh ce mois" value={oneDecimal.format(month.energyKwh)} />
-      <Metric icon={<Wallet size={20} strokeWidth={ICON_STROKE} />} label="ce mois" value={formatMoney(month.spent).replace(' DT', '')} unit="DT" />
-      <Metric icon={<CalendarDays size={20} strokeWidth={ICON_STROKE} />} label={`${pluralize(month.sessions, 'session')} ce mois`} value={month.sessions} />
-      <Metric icon={<LeafIcon size={20} strokeWidth={ICON_STROKE} />} label="CO₂ évité (estimation)" value={oneDecimal.format(month.co2Kg)} unit="kg" />
+      <Metric label="Énergie ce mois" value={oneDecimal.format(month.energyKwh)} unit="kWh" />
+      <Metric label="Dépenses ce mois" value={formatMoney(month.spent).replace(' DT', '')} unit="DT" />
+      <Metric label={`${pluralize(month.sessions, 'Session')} ce mois`} value={month.sessions} />
+      <Metric label="CO₂ évité (estimation)" value={oneDecimal.format(month.co2Kg)} unit="kg" />
     </MetricStrip>
   )
 }
@@ -98,14 +97,12 @@ function SessionsTab({ sessions, invoices, stationOf }: { sessions: Session[]; i
 
   if (past.length === 0) {
     return (
-      <div className="card">
-        <EmptyState icon={<Zap size={24} strokeWidth={ICON_STROKE} />} title="Aucune session pour l’instant" text="Vos charges terminées apparaîtront ici." />
-      </div>
+      <EmptyState title="Aucune session pour l’instant" text="Vos charges terminées apparaîtront ici." />
     )
   }
   return (
     <>
-      <div className="card table-wrap history-table">
+      <div className="table-wrap history-table">
         <table className="table">
           <thead>
             <tr>
@@ -128,12 +125,12 @@ function SessionsTab({ sessions, invoices, stationOf }: { sessions: Session[]; i
                     <span className="strong">{shortName(stationOf(s.chargerId)?.name) || '—'}</span>
                     <span className="table__sub">{chargerLabel(s.chargerId)}</span>
                   </td>
-                  <td className="num">{formatKwh(s.totalEnergyKwh)} kWh</td>
+                  <td className="num"><Qty>{`${formatKwh(s.totalEnergyKwh)} kWh`}</Qty></td>
                   <td className="num">{isFinished(s) ? formatDuration(chargeSeconds(s)) : '—'}</td>
                   <td>
-                    <StatusPill style={SESSION_STYLES[s.status ?? 'COMPLETED']} small />
+                    <StatusPill style={SESSION_STYLES[s.status ?? 'COMPLETED']} />
                   </td>
-                  <td className="num strong">{amountOf(invoice)}</td>
+                  <td className="num strong"><Qty>{amountOf(invoice)}</Qty></td>
                   <td className="num">
                     <InvoiceLink invoice={invoice} />
                   </td>
@@ -143,17 +140,17 @@ function SessionsTab({ sessions, invoices, stationOf }: { sessions: Session[]; i
           </tbody>
         </table>
       </div>
-      <ul className="history-cards" aria-label="Sessions">
+      <ul className="history-rows" aria-label="Sessions">
         {visible.map((s) => {
           const invoice = invoiceOf(s.id)
           const style = SESSION_STYLES[s.status ?? 'COMPLETED']
           return (
-            <HistoryCard
+            <HistoryRow
               key={s.id}
               to={invoice ? `/factures/${invoice.id}` : undefined}
               status={style}
               title={shortName(stationOf(s.chargerId)?.name) || chargerLabel(s.chargerId)}
-              subtitle={`${formatDate(s.startedAt)} · ${style.label}`}
+              subtitle={formatDate(s.startedAt)}
               energy={`${formatKwh(s.totalEnergyKwh)} kWh`}
               amount={amountOf(invoice)}
             />
@@ -174,23 +171,20 @@ function InvoicesTab({ sessions, invoices, stationOf }: { sessions: Session[]; i
 
   if (invoices.length === 0) {
     return (
-      <div className="card">
-        <EmptyState
-          icon={<FileText size={24} strokeWidth={ICON_STROKE} />}
-          title="Aucune facture pour l’instant"
-          text="Une facture est créée à la fin de chaque charge."
-          action={
-            <Link to="/carte" className="btn btn--primary">
-              Trouver une borne
-            </Link>
-          }
-        />
-      </div>
+      <EmptyState
+        title="Aucune facture pour l’instant"
+        text="Une facture est créée à la fin de chaque charge."
+        action={
+          <Link to="/carte" className="btn btn--primary">
+            Trouver une borne
+          </Link>
+        }
+      />
     )
   }
   return (
     <>
-      <div className="card table-wrap history-table">
+      <div className="table-wrap history-table">
         <table className="table">
           <thead>
             <tr>
@@ -214,11 +208,11 @@ function InvoicesTab({ sessions, invoices, stationOf }: { sessions: Session[]; i
                     <span className="strong">{shortName(stationOf(chargerId)?.name) || '—'}</span>
                     {chargerId && <span className="table__sub">{chargerLabel(chargerId)}</span>}
                   </td>
-                  <td className="num">{formatKwh(invoice.totalEnergyKwh)} kWh</td>
+                  <td className="num"><Qty>{`${formatKwh(invoice.totalEnergyKwh)} kWh`}</Qty></td>
                   <td>
-                    <StatusPill style={INVOICE_STYLES[invoice.status ?? 'ISSUED']} small />
+                    <StatusPill style={INVOICE_STYLES[invoice.status ?? 'ISSUED']} />
                   </td>
-                  <td className="num strong">{amountOf(invoice)}</td>
+                  <td className="num strong"><Qty>{amountOf(invoice)}</Qty></td>
                   <td className="num">
                     <InvoiceLink invoice={invoice} />
                   </td>
@@ -228,17 +222,17 @@ function InvoicesTab({ sessions, invoices, stationOf }: { sessions: Session[]; i
           </tbody>
         </table>
       </div>
-      <ul className="history-cards" aria-label="Factures">
+      <ul className="history-rows" aria-label="Factures">
         {visible.map((invoice) => {
           const chargerId = sessionOf(invoice.sessionId)?.chargerId
           const style = INVOICE_STYLES[invoice.status ?? 'ISSUED']
           return (
-            <HistoryCard
+            <HistoryRow
               key={invoice.id}
               to={`/factures/${invoice.id}`}
               status={style}
               title={`Facture n° ${invoice.id}`}
-              subtitle={`${formatDate(invoice.issuedAt)} · ${shortName(stationOf(chargerId)?.name) || style.label}`}
+              subtitle={[formatDate(invoice.issuedAt), shortName(stationOf(chargerId)?.name)].filter(Boolean).join(' · ')}
               energy={`${formatKwh(invoice.totalEnergyKwh)} kWh`}
               amount={amountOf(invoice)}
             />
@@ -250,31 +244,29 @@ function InvoicesTab({ sessions, invoices, stationOf }: { sessions: Session[]; i
   )
 }
 
-/** Ligne de la liste mobile : pastille d'etat, station, date, energie et montant. */
-function HistoryCard({ to, status, title, subtitle, energy, amount }: {
+/** Ligne de la liste mobile : station, date, statut, energie et montant. */
+function HistoryRow({ to, status, title, subtitle, energy, amount }: {
   to?: string
   status: StatusStyle
   title: string
   subtitle: string
   energy: string
-  amount: ReactNode
+  amount: string
 }) {
   const body = (
     <>
-      <span className={`history-card__icon tone-${status.tone}`} aria-hidden>
-        <StatusIconOnly style={status} />
-      </span>
-      <span className="history-card__text">
+      <span className="history-row__text">
         <strong>{title}</strong>
         <span className="muted">{subtitle}</span>
+        <StatusPill style={status} />
       </span>
-      <span className="history-card__figures">
+      <span className="history-row__figures">
         <span className="muted">{energy}</span>
-        <strong>{amount}</strong>
+        <strong><Qty>{amount}</Qty></strong>
       </span>
     </>
   )
-  return <li>{to ? <Link to={to} className="card history-card">{body}</Link> : <div className="card history-card">{body}</div>}</li>
+  return <li>{to ? <Link to={to} className="history-row">{body}</Link> : <div className="history-row">{body}</div>}</li>
 }
 
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -285,12 +277,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
 function HistoryContent({ tab }: { tab: Tab }) {
   const { sessions, invoices, loaded, stationOf } = useCharge()
   if (!loaded) {
-    return (
-      <div className="stack">
-        <CardSkeleton lines={2} />
-        <CardSkeleton lines={4} />
-      </div>
-    )
+    return <DataSkeleton />
   }
   return (
     <div className="stack">
@@ -311,8 +298,7 @@ export function HistoryPage() {
   const meta = pageMeta('/historique')
   return (
     <div className="history-page">
-      <Leaf className="history-page__leaf" />
-      <PageHeader title={meta.title} subtitle={meta.subtitle} />
+      <PageHeader title={meta.title} />
       <div className="tabs" role="tablist" aria-label="Historique et factures">
         {TABS.map(({ id, label }) => (
           <button

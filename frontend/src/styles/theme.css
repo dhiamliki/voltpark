@@ -1,6 +1,6 @@
 /*
  * Theme VoltPark (maquette v2) : toutes les couleurs, rayons, ombres et la typographie sont ici.
- * Les autres feuilles de style et les illustrations n'utilisent que ces variables (aucune couleur en dur).
+ * Les autres feuilles de style n'utilisent que ces variables (aucune couleur en dur).
  * Mode clair uniquement.
  */
 :root {
@@ -9,7 +9,9 @@
   --surface: #ffffff;
   --surface-muted: #f1f5f9;
   --border: rgba(11, 19, 32, 0.08);
-  --border-strong: rgba(11, 19, 32, 0.14);
+  --border-strong: rgba(11, 19, 32, 0.16);
+  /* contour des champs et boutons : 3:1 sur blanc */
+  --border-control: #8a94a3;
 
   /* Barre laterale et boutons principaux */
   --primary: #0b2f24;
@@ -22,7 +24,8 @@
   /* Texte */
   --text: #0b1320;
   --text-secondary: #4b5563;
-  --text-muted: #9ca3af;
+  /* texte d'aide dans les champs : 4,8:1 sur blanc */
+  --text-muted: #6b7280;
 
   /*
    * Accent : navigation active, anneau de batterie, courbe, trace de l'A1, epingle choisie,
@@ -54,43 +57,21 @@
   --neutral-tint: #f1f5f9;
   --neutral-ink: #4b5563;
 
-  /* Avatars des comptes (initiales) */
-  --avatar-bg: #64748b;
-  --avatar-ink: #ffffff;
-
-  /* Illustrations dessinees en SVG (collines, arbres, voiture, borne) */
-  --ill-sky: #f0fdf4;
-  --ill-hill-far: #d1e7d9;
-  --ill-hill-mid: #a7d3b5;
-  --ill-hill-near: #6fb88a;
-  --ill-tree: #3f9a62;
-  --ill-tree-dark: #2f7a4c;
-  --ill-trunk: #6b5a4a;
-  --ill-road: #e2e8f0;
-  --ill-road-line: #ffffff;
-  --ill-grass: #86c79c;
-  --ill-car: #ffffff;
-  --ill-car-shade: #e5e7eb;
-  --ill-glass: #1f2937;
-  --ill-wheel: #111827;
-  --ill-charger: #f8fafc;
-  --ill-charger-shade: #cbd5e1;
-  --ill-screen: #0b2f24;
-  --ill-canopy: #0b2f24;
-  --ill-leaf: rgba(34, 197, 94, 0.12);
-
   /* Fond semi-transparent derriere les panneaux et fenetres */
   --overlay: rgba(11, 19, 32, 0.36);
   --skeleton: rgba(11, 19, 32, 0.06);
-  --skeleton-shine: rgba(255, 255, 255, 0.6);
 
-  /* Formes */
-  --radius: 12px;
-  --radius-pill: 999px;
-  --shadow-color: rgba(0, 0, 0, 0.06);
-  --shadow: 0 2px 8px var(--shadow-color);
+  /*
+   * Formes : 4 px pour ce qui se clique, 6 px pour ce qui contient. Le rond est reserve aux
+   * points d'etat, compteurs et avatars. L'ombre est reservee a ce qui flotte au-dessus de la
+   * page (menus, fenetres, commandes de la carte).
+   */
+  --radius-control: 4px;
+  --radius: 6px;
+  --radius-round: 999px;
+  --shadow-float: 0 1px 2px rgba(11, 19, 32, 0.08), 0 6px 20px rgba(11, 19, 32, 0.1);
 
-  /* Espacements */
+  /* Espacements : grille de 4 px */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -98,22 +79,42 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
 
-  /* Typographie : Inter (auto-hebergee), Regular / Medium / Semibold */
+  /* Typographie : Inter (auto-hebergee), Regular / Medium / Semibold ; corps 14, pas de 12 a 44 */
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --text-h1: 32px;
-  --text-h2: 20px;
-  --text-lg: 16px;
-  --text-body: 14px;
-  --text-sm: 13px;
   --text-small: 12px;
-  --text-number: 28px;
+  --text-sm: 13px;
+  --text-body: 14px;
+  --text-lg: 16px;
+  --text-h2: 20px;
+  --text-h1: 24px;
+  --text-number: 32px;
+  --text-display: 44px;
+
+  /* Hauteur des boutons et des champs (44 px au doigt, voir plus bas) */
+  --control: 40px;
+  --control-small: 36px;
+
+  /* Mouvement : retour d'etat uniquement */
+  --motion: 120ms ease-out;
 
   --sidebar-width: 224px;
-  --topbar-height: 72px;
+  --topbar-height: 64px;
   --tabbar-height: 64px;
+  --gutter: 32px;
 
   color-scheme: light;
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --control: 44px;
+    --control-small: 44px;
+    --gutter: 16px;
+  }
 }
 
 *,
@@ -143,15 +144,18 @@ body {
 h1,
 h2,
 h3,
-p {
+p,
+dl,
+dd {
   margin: 0;
 }
 
 h1 {
   font-size: var(--text-h1);
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  text-wrap: balance;
 }
 
 h2 {
@@ -182,18 +186,16 @@ select {
   outline-offset: 2px;
 }
 
-.number {
-  font-size: var(--text-number);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+/* Grandeur et unite : le nombre porte le poids, l'unite reste en retrait */
+.qty {
+  white-space: nowrap;
 }
 
-.unit {
-  font-size: 0.55em;
-  font-weight: 500;
-  color: var(--text-secondary);
+.qty__unit {
+  font-size: max(12px, 0.8em);
+  font-weight: 400;
   letter-spacing: 0;
+  color: var(--text-secondary);
 }
 
 .muted {

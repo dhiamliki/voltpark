@@ -43,22 +43,48 @@ export function Skeleton({ width = '100%', height = 16, radius }: { width?: numb
   return <span className="skeleton" style={{ width, height, borderRadius: radius }} aria-hidden />
 }
 
-export function CardSkeleton({ lines = 3 }: { lines?: number }) {
+/** Chargement d'un bloc de texte (fiche, facture, recapitulatif). */
+export function BlockSkeleton({ lines = 3 }: { lines?: number }) {
   return (
-    <div className="card card--padded skeleton-card" aria-busy="true" aria-label="Chargement">
-      <Skeleton width="45%" height={20} />
+    <div className="skeleton-block" aria-busy="true" aria-label="Chargement">
+      <Skeleton width="45%" height={24} />
       {Array.from({ length: lines }, (_, i) => (
-        <Skeleton key={i} width={`${90 - i * 15}%`} />
+        <Skeleton key={i} width={`${90 - i * 10}%`} />
       ))}
     </div>
   )
 }
 
-/** Etat vide : une invitation et une action. */
-export function EmptyState({ icon, title, text, action }: { icon: ReactNode; title: string; text?: string; action?: ReactNode }) {
+/** Chargement d'une page de donnees : la bande d'indicateurs puis les lignes du tableau, a leur place. */
+export function DataSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="stack" aria-busy="true" aria-label="Chargement">
+      <div className="skeleton-metrics">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="skeleton-block">
+            <Skeleton width="50%" height={12} />
+            <Skeleton width="70%" height={28} />
+          </div>
+        ))}
+      </div>
+      <div>
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="skeleton-row">
+            <Skeleton width="80%" />
+            <Skeleton width={`${70 - (i % 3) * 12}%`} />
+            <Skeleton />
+            <Skeleton />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Etat vide : ce qui manque, pourquoi, et l'action suivante. */
+export function EmptyState({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="empty">
-      <div className="empty__icon">{icon}</div>
       <p className="empty__title">{title}</p>
       {text && <p className="empty__text">{text}</p>}
       {action}
@@ -66,23 +92,34 @@ export function EmptyState({ icon, title, text, action }: { icon: ReactNode; tit
   )
 }
 
+/** Grandeur avec son unite en retrait : "8,202 DT", "17,09 kWh", "0,600 DT/kWh". Le reste est rendu tel quel. */
+export function Qty({ children }: { children: string }) {
+  const match = /^(.*\d)\s(\D+)$/.exec(children)
+  if (!match) return <span className="qty">{children}</span>
+  return (
+    <span className="qty">
+      {match[1]}{' '}
+      <span className="qty__unit">{match[2]}</span>
+    </span>
+  )
+}
+
 /**
- * Teintes des pastilles : fond pale + texte fonce de la meme couleur.
+ * Teintes des statuts : texte fonce de la couleur du statut, sans fond.
  * accent = Live / Actif / Autoroute A1 ; success = Disponible / Terminee ; warning = Occupee / En attente ;
  * danger = Hors service / erreur ; info = A venir ; neutral = Annulee.
  */
 export type PillTone = 'accent' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
 
-/** Pastille : toujours une icone (ou un point) en plus de la couleur. */
-export function Pill({ tone = 'neutral', children, icon, dot, small }: {
+/** Statut : toujours une icone (ou un point) en plus de la couleur. */
+export function Pill({ tone = 'neutral', children, icon, dot }: {
   tone?: PillTone
   children: ReactNode
   icon?: ReactNode
   dot?: boolean
-  small?: boolean
 }) {
   return (
-    <span className={`pill pill--${tone} tone-${tone} ${small ? 'pill--small' : ''}`}>
+    <span className={`pill pill--${tone} tone-${tone}`}>
       {dot && <span className="pill__dot" aria-hidden />}
       {icon}
       {children}
@@ -90,37 +127,23 @@ export function Pill({ tone = 'neutral', children, icon, dot, small }: {
   )
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+/** Titre de page sur mobile (la barre du haut le porte sur ordinateur). */
+export function PageHeader({ title }: { title: string }) {
   return (
     <header className="page-header">
-      <div>
-        <h1>{title}</h1>
-        {subtitle && <p className="muted page-header__subtitle">{subtitle}</p>}
-      </div>
-      {actions && <div className="page-header__actions">{actions}</div>}
+      <h1>{title}</h1>
     </header>
   )
 }
 
-/** Carte d'indicateur : icone ronde teintee, grand chiffre (et unite), libelle dessous. */
-export function Metric({ icon, tone = 'accent', label, value, unit }: {
-  icon: ReactNode
-  tone?: PillTone
-  label: string
-  value: ReactNode
-  unit?: string
-}) {
+/** Indicateur : libelle, puis grand chiffre et son unite. */
+export function Metric({ label, value, unit }: { label: string; value: ReactNode; unit?: string }) {
   return (
     <div className="metric">
-      <span className={`metric__icon tone-${tone}`} aria-hidden>
-        {icon}
-      </span>
-      <span className="metric__text">
-        <span className="metric__value">
-          {value}
-          {unit && <span className="metric__unit">{unit}</span>}
-        </span>
-        <span className="metric__label">{label}</span>
+      <span className="metric__label">{label}</span>
+      <span className="metric__value">
+        {value}
+        {unit && <span className="metric__unit">{unit}</span>}
       </span>
     </div>
   )

@@ -1,9 +1,9 @@
 import { useNavigate } from 'react-router'
-import { CircleX } from 'lucide-react'
+import { ChevronRight, CircleX } from 'lucide-react'
 import type { Driver } from '../api/voltpark'
 import { initials } from '../lib/format'
 import { useDriver } from '../state/DriverContext'
-import { Pill } from './ui'
+import { ICON_STROKE, Pill } from './ui'
 
 /** Badges des comptes de demonstration (voir DataInitializer de session-service). */
 const DEMO_BADGES = ['TAG-001', 'TAG-002', 'TAG-003', 'TAG-004', 'TAG-005']
@@ -11,9 +11,9 @@ const DEMO_BADGES = ['TAG-001', 'TAG-002', 'TAG-003', 'TAG-004', 'TAG-005']
 const REVOKED_BADGE = 'TAG-005'
 
 function refusal(driver: Driver): string | null {
-  if (driver.blocked) return 'Compte démo · compte bloqué par l’administration'
-  if (driver.badgeActive === false) return 'Compte démo · badge désactivé'
-  if (driver.badgeId === REVOKED_BADGE) return 'Compte démo · badge révoqué sur la borne'
+  if (driver.blocked) return 'Compte bloqué par l’administration'
+  if (driver.badgeActive === false) return 'Badge désactivé'
+  if (driver.badgeId === REVOKED_BADGE) return 'Badge révoqué sur la borne'
   return null
 }
 
@@ -35,26 +35,29 @@ export function DemoAccounts() {
             <li key={d.id}>
               <button
                 type="button"
-                className={`card account-card ${d.id === selectedId ? 'is-selected' : ''}`}
+                className={`account-row ${d.id === selectedId ? 'is-selected' : ''}`}
                 onClick={() => {
                   selectDriver(d.id ?? null)
                   navigate('/carte')
                 }}
               >
-                <span className="avatar avatar--soft">{initials(d.name)}</span>
-                <span className="account-card__text">
+                <span className="avatar avatar--soft avatar--small">{initials(d.name)}</span>
+                <span className="account-row__who">
                   <strong>{d.name}</strong>
                   <span className="muted">Badge {d.badgeId}</span>
+                </span>
+                <span className="account-row__state">
                   {reason ? (
                     <Pill tone="danger" icon={<CircleX size={14} strokeWidth={2} aria-hidden />}>
                       {reason}
                     </Pill>
                   ) : (
                     <Pill tone="accent" dot>
-                      Compte démo · actif
+                      Actif
                     </Pill>
                   )}
                 </span>
+                <ChevronRight size={18} strokeWidth={ICON_STROKE} className="account-row__go" aria-hidden />
               </button>
             </li>
           )

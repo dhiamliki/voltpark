@@ -1,5 +1,5 @@
-import { useId } from 'react'
 import { formatKw } from '../lib/format'
+import { simulatedSeconds } from '../lib/simulation'
 
 const WIDTH = 600
 const HEIGHT = 160
@@ -35,7 +35,7 @@ export function niceStep(max: number, count = 3): number {
 }
 
 /**
- * Graphique de puissance (kW) en aire : ligne accent et remplissage pale, axe vertical en kW
+ * Graphique de puissance (kW) en aire : ligne accent et aplat pale, axe vertical en kW
  * (0 jusqu'au maximum observe avec une marge, graduations rondes) et axe horizontal en minutes
  * de charge simulee (1 s reelle = 1 min simulee avec le facteur x60).
  */
@@ -43,19 +43,18 @@ export function PowerChart({ points, times, origin }: {
   points: number[]
   /** instant de chaque mesure (ms) */
   times?: number[]
-  /** debut de la charge (ms) : l'axe du temps part de 0 min a cet instant */
+  /** premiere mesure (ms) : l'axe du temps part de 0 min a cet instant */
   origin?: number
 }) {
-  const gradientId = `power-fill-${useId().replace(/:/g, '')}`
   const max = Math.max(1, ...points)
   const yStep = niceStep(max * 1.15)
   const top = Math.ceil((max * 1.15) / yStep) * yStep
   const yTicks = Array.from({ length: Math.round(top / yStep) + 1 }, (_, i) => i * yStep)
 
-  // abscisses en minutes simulees (secondes reelles depuis le debut de la charge)
+  // abscisses en minutes simulees depuis la premiere mesure
   const timed = times != null && times.length === points.length && times.length > 0
   const start = timed ? (origin ?? times[0]) : 0
-  const xs = points.map((_, i) => (timed ? Math.max(0, (times[i] - start) / 1000) : i))
+  const xs = points.map((_, i) => (timed ? simulatedSeconds((times[i] - start) / 1000) / 60 : i))
   // l'axe part de 0 min, sauf si les premieres mesures ne sont plus gardees (fenetre glissante)
   const first = xs[0] != null && xs[0] > 2 ? xs[0] : 0
   const span = Math.max(1, (xs[xs.length - 1] ?? 1) - first)
@@ -89,13 +88,7 @@ export function PowerChart({ points, times, origin }: {
           <p className="chart__empty">Les mesures apparaîtront ici dans quelques secondes.</p>
         ) : (
           <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" role="img" aria-hidden>
-            <defs>
-              <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" className="chart__fill-top" />
-                <stop offset="100%" className="chart__fill-bottom" />
-              </linearGradient>
-            </defs>
-            <path className="chart__area" d={area} fill={`url(#${gradientId})`} />
+            <path className="chart__area" d={area} />
             <path className="chart__line" d={line} fill="none" vectorEffect="non-scaling-stroke" />
           </svg>
         )}

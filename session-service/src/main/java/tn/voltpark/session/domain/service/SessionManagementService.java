@@ -286,6 +286,7 @@ public class SessionManagementService {
             totalEnergy = BigDecimal.valueOf(energyProto.getTotalEnergyKwh());
             peakKwh = BigDecimal.valueOf(energyProto.getPeakKwh());
             offPeakKwh = BigDecimal.valueOf(energyProto.getOffPeakKwh());
+            applyMeteringPeriod(session, energyProto);
             log.info("Retrieved energy from gRPC for session {}: total={}, peak={}, offPeak={}",
                     sessionId, totalEnergy, peakKwh, offPeakKwh);
         } else if (request != null && request.totalEnergyKwh() != null) {
@@ -382,6 +383,7 @@ public class SessionManagementService {
         session.setTotalEnergyKwh(totalEnergy);
         session.setPeakKwh(peakKwh);
         session.setOffPeakKwh(offPeakKwh);
+        applyMeteringPeriod(session, energy);
         sessionRepository.save(session);
 
         invoice.applyCalculation(calc.totalEnergyKwh(), calc.peakKwh(), calc.offPeakKwh(),
@@ -391,6 +393,15 @@ public class SessionManagementService {
         log.info("Invoice {} recalculated for session {}: totalAmount={} TND",
                 invoiceId, session.getId(), calc.totalAmount());
         return toInvoiceResponse(saved);
+    }
+
+    /** Premiere et derniere mesure du bilan : l'energie et la duree affichees viennent de la meme source. */
+    private static void applyMeteringPeriod(ChargingSession session, SessionEnergy energy) {
+        if (energy.hasStartedAt() && energy.hasLastReadingAt()) {
+            session.setMeteringPeriod(
+                    Instant.ofEpochSecond(energy.getStartedAt().getSeconds(), energy.getStartedAt().getNanos()),
+                    Instant.ofEpochSecond(energy.getLastReadingAt().getSeconds(), energy.getLastReadingAt().getNanos()));
+        }
     }
 
     @Transactional(readOnly = true)
@@ -447,6 +458,8 @@ public class SessionManagementService {
                 s.getStartedAt(),
                 s.getStoppedAt(),
                 s.getChargeCompletedAt(),
+                s.getMeteringStartedAt(),
+                s.getMeteringEndedAt(),
                 s.getTotalEnergyKwh(),
                 s.getPeakKwh(),
                 s.getOffPeakKwh(),

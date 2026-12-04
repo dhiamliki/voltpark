@@ -1,8 +1,11 @@
 import { useState } from 'react'
-import { Activity, Building2, MapPin, Zap } from 'lucide-react'
+import { X } from 'lucide-react'
+import { Metric } from '../components/Metric'
 import { PageHeader } from '../components/PageHeader'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { Qty } from '../components/Qty'
 import { ResourceActions, ResourceDialog, type DialogState } from '../components/ResourceDialogs'
+import { Status } from '../components/Status'
 import { counted, pluralize } from '../utils/plural'
 import { useAdminOverview } from '../hooks/useAdminOverview'
 import type { Charger, Station } from '../types'
@@ -10,6 +13,9 @@ import type { Charger, Station } from '../types'
 const STATUS_LABELS: Record<string, string> = {
   AVAILABLE: 'Disponible', OCCUPIED: 'Occupée', CHARGING: 'En charge', FAULTED: 'En panne', UNAVAILABLE: 'Hors service',
 }
+
+const chargerTone = (status: string) =>
+  status === 'AVAILABLE' ? 'success' : status === 'OCCUPIED' || status === 'CHARGING' ? 'warning' : 'danger'
 
 const editStation = (s: Station): DialogState => ({
   kind: 'edit', resource: 'stations', id: s.id, title: s.name,
@@ -52,36 +58,43 @@ export function StationsPage() {
 
   return (
     <section>
-      <PageHeader title="Stations & bornes" description="Surveillez la disponibilité de vos points de recharge." />
-      {done && <div className="notice notice-success" role="status">{done}<button className="notice-close" onClick={() => setDone(null)} aria-label="Fermer">×</button></div>}
+      <PageHeader title="Stations & bornes" />
+      {done && <div className="notice notice-success" role="status">{done}<button className="notice-close" onClick={() => setDone(null)} aria-label="Fermer"><X size={16} /></button></div>}
       {loading && <LoadingState />}
       {error && <ErrorState message={error} onRetry={() => void reload()} />}
       {data && !loading && (
         <>
-          <div className="stats-grid stats-grid-three">
-            <div className="mini-stat"><span className="stat-icon tone-blue"><Building2 size={19} /></span><div><small>{pluralize(data.stations.length, 'Station')}</small><strong>{data.stations.length}</strong></div></div>
-            <div className="mini-stat"><span className="stat-icon tone-green"><Zap size={19} /></span><div><small>{pluralize(chargers.length, 'Borne')} au total</small><strong>{chargers.length}</strong></div></div>
-            <div className="mini-stat"><span className="stat-icon tone-amber"><Activity size={19} /></span><div><small>{pluralize(availableCount, 'Borne disponible')}</small><strong>{availableCount}</strong></div></div>
+          <div className="metrics">
+            <Metric label={pluralize(data.stations.length, 'Station')} value={data.stations.length} />
+            <Metric label={`${pluralize(chargers.length, 'Borne')} au total`} value={chargers.length} />
+            <Metric label={pluralize(availableCount, 'Borne disponible')} value={availableCount} />
           </div>
-          <div className="station-grid">
-            {data.stations.map((station) => {
-              const available = station.chargers.filter((charger) => charger.status === 'AVAILABLE').length
-              return (
-                <article className="panel station-card" key={station.id}>
-                  <div className="station-card-top"><div className="station-symbol"><Building2 size={20} /></div><span className={`pill ${available ? 'pill-success' : 'pill-warning'}`}>{counted(available, 'libre')}</span></div>
-                  <h2>{station.name}</h2>
-                  <div className="row-actions"><ResourceActions label={`la station ${station.name}`} onEdit={() => setDialog(editStation(station))} onDelete={() => setDialog({ kind: 'delete', resource: 'stations', id: station.id, title: station.name })} /></div>
-                  <p className="station-address"><MapPin size={15} />{station.address || 'Adresse non renseignée'}</p>
-                  <div className="station-card-footer"><span><Zap size={15} />{counted(station.chargers.length, 'borne')}</span><div className="charger-dots">{station.chargers.slice(0, 10).map((charger) => <span key={charger.id} title={`${charger.id} · ${charger.status}`} className={charger.status === 'AVAILABLE' ? 'charger-available' : 'charger-other'} />)}</div></div>
-                  <div className="charger-list">
+          <div className="table-scroll">
+            <table className="data-table station-table">
+              <thead><tr><th>Borne</th><th>Connecteur</th><th className="num">Puissance</th><th>Statut</th><th className="num">Actions</th></tr></thead>
+              {data.stations.map((station) => {
+                const available = station.chargers.filter((charger) => charger.status === 'AVAILABLE').length
+                return (
+                  <tbody key={station.id}>
+                    <tr className="station-row">
+                      <th scope="rowgroup" colSpan={3}>{station.name}<span className="cell-sub">{station.address || 'Adresse non renseignée'}</span></th>
+                      <td>{counted(available, 'libre')} <span className="muted">sur {station.chargers.length}</span></td>
+                      <td className="num"><div className="row-actions"><ResourceActions label={`la station ${station.name}`} onEdit={() => setDialog(editStation(station))} onDelete={() => setDialog({ kind: 'delete', resource: 'stations', id: station.id, title: station.name })} /></div></td>
+                    </tr>
                     {station.chargers.map((charger) => (
-                      <div className="charger-row" key={charger.id}><div><span className={`legend-dot ${charger.status === 'AVAILABLE' ? 'available' : 'occupied'}`} /><strong>{charger.id}</strong></div><div className="row-actions"><span className={`pill ${charger.status === 'AVAILABLE' ? 'pill-success' : 'pill-neutral'}`}>{STATUS_LABELS[charger.status] ?? charger.status}</span><ResourceActions label={charger.id} onEdit={() => setDialog(editCharger(charger))} onDelete={() => setDialog({ kind: 'delete', resource: 'chargers', id: charger.id, title: charger.id })} /></div></div>
+                      <tr key={charger.id}>
+                        <td>{charger.id}</td>
+                        <td>{charger.connectorType ?? '—'}</td>
+                        <td className="num"><Qty>{`${charger.maxPowerKw ?? '—'} kW`}</Qty></td>
+                        <td><Status tone={chargerTone(charger.status)}>{STATUS_LABELS[charger.status] ?? charger.status}</Status></td>
+                        <td className="num"><div className="row-actions"><ResourceActions label={charger.id} onEdit={() => setDialog(editCharger(charger))} onDelete={() => setDialog({ kind: 'delete', resource: 'chargers', id: charger.id, title: charger.id })} /></div></td>
+                      </tr>
                     ))}
-                    {station.chargers.length === 0 && <p className="empty-inline">Aucune borne enregistrée.</p>}
-                  </div>
-                </article>
-              )
-            })}
+                    {station.chargers.length === 0 && <tr><td className="muted" colSpan={5}>Aucune borne enregistrée.</td></tr>}
+                  </tbody>
+                )
+              })}
+            </table>
           </div>
         </>
       )}

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ArrowRight, CalendarDays, Check, Minus, Play } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { pluralize } from '../lib/plural'
 import { ApiError } from '../api/client'
 import { voltpark, type Reservation, type Station } from '../api/voltpark'
 import { StartErrorBanner, RequireDriver } from '../components/sessionParts'
 import { StatusPill } from '../components/StatusPill'
-import { Banner, CardSkeleton, EmptyState, ErrorBanner, ICON_STROKE, Metric, MetricStrip, PageHeader } from '../components/ui'
+import { Banner, DataSkeleton, EmptyState, ErrorBanner, ICON_STROKE, Metric, MetricStrip, PageHeader } from '../components/ui'
 import { powerLabel, sortedChargers } from '../lib/chargers'
 import { chargerLabel, formatDate, formatDateTime, formatTime, shortName } from '../lib/format'
 import { pageMeta } from '../lib/pages'
@@ -218,23 +218,17 @@ function ReservationTable({ reservations, stations, onChange }: {
   }
 
   return (
-    <section className="reservations__list" aria-labelledby="upcoming-title">
+    <section className="section reservations__list" aria-labelledby="upcoming-title">
       <h2 className="section-title" id="upcoming-title">
         Prochaines réservations
       </h2>
       <StartErrorBanner error={startError} />
       <ErrorBanner error={cancelError} title="Annulation impossible" />
       {upcoming.length === 0 ? (
-        <div className="card">
-          <EmptyState
-            icon={<CalendarDays size={24} strokeWidth={ICON_STROKE} />}
-            title="Aucune réservation à venir"
-            text="Choisissez une station, une borne et un créneau pour réserver."
-          />
-        </div>
+        <EmptyState title="Aucune réservation à venir" text="Choisissez une station, une borne et un créneau pour réserver." />
       ) : (
-        <div className="table-wrap card">
-          <table className="table table--reservations">
+        <div className="table-wrap">
+          <table className="table table--reservations table--stack">
             <thead>
               <tr>
                 <th scope="col">Station</th>
@@ -253,9 +247,9 @@ function ReservationTable({ reservations, stations, onChange }: {
                 return (
                   <tr key={r.id}>
                     <td className="strong">{shortName(stationOf(r.chargerId)?.name) || '—'}</td>
-                    <td title={r.chargerId}>{chargerLabel(r.chargerId)}</td>
-                    <td>{slotLabel(r)}</td>
-                    <td>
+                    <td data-label="Borne" title={r.chargerId}>{chargerLabel(r.chargerId)}</td>
+                    <td data-label="Créneau">{slotLabel(r)}</td>
+                    <td data-label="Statut">
                       <StatusPill style={RESERVATION_STYLES[r.status ?? 'CONFIRMED']} />
                     </td>
                     <td className="num">
@@ -263,17 +257,16 @@ function ReservationTable({ reservations, stations, onChange }: {
                         <div className="row-actions">
                           <button
                             type="button"
-                            className="btn btn--primary btn--small"
+                            className={`btn btn--small ${startable ? 'btn--primary' : 'btn--ghost'}`}
                             onClick={() => start(r.chargerId ?? '', r.id)}
                             disabled={busyKey !== null || !startable}
                             title={startable ? undefined : `Démarrage possible 15 min avant le créneau (${startsIn > 0 ? formatCountdown(startsIn) : 'créneau passé'})`}
                           >
-                            <Play size={13} strokeWidth={ICON_STROKE} fill="currentColor" aria-hidden />
                             {busyKey === `reservation-${r.id}` ? 'Démarrage…' : 'Démarrer'}
                           </button>
                           <button
                             type="button"
-                            className="btn btn--outline btn--small"
+                            className="btn btn--ghost btn--small"
                             onClick={() => cancel(r)}
                             disabled={cancellingId !== null}
                             aria-label={`Annuler la réservation de la ${chargerLabel(r.chargerId).toLowerCase()} du ${formatDateTime(r.startTime)}`}
@@ -305,10 +298,10 @@ function ReservationSummary({ reservations }: { reservations: Reservation[] }) {
   const cancelled = count('CANCELLED', 'EXPIRED')
   return (
     <MetricStrip label="Mes réservations">
-      <Metric tone="info" icon={<CalendarDays size={20} strokeWidth={ICON_STROKE} />} label="À venir" value={count('CONFIRMED')} />
-      <Metric tone="accent" icon={<Play size={18} strokeWidth={ICON_STROKE} fill="currentColor" />} label="En cours" value={count('ACTIVE')} />
-      <Metric tone="success" icon={<Check size={20} strokeWidth={2.25} />} label={pluralize(count('COMPLETED'), 'Terminée')} value={count('COMPLETED')} />
-      <Metric tone="neutral" icon={<Minus size={20} strokeWidth={2.25} />} label={pluralize(cancelled, 'Annulée')} value={cancelled} />
+      <Metric label="À venir" value={count('CONFIRMED')} />
+      <Metric label="En cours" value={count('ACTIVE')} />
+      <Metric label={pluralize(count('COMPLETED'), 'Terminée')} value={count('COMPLETED')} />
+      <Metric label={pluralize(cancelled, 'Annulée')} value={cancelled} />
     </MetricStrip>
   )
 }
@@ -316,7 +309,7 @@ function ReservationSummary({ reservations }: { reservations: Reservation[] }) {
 export function ReservationsPage() {
   return (
     <>
-      <PageHeader title={pageMeta('/reservations').title} subtitle={pageMeta('/reservations').subtitle} />
+      <PageHeader title={pageMeta('/reservations').title} />
       <RequireDriver>{(driverId) => <ReservationsContent driverId={driverId} />}</RequireDriver>
     </>
   )
@@ -325,12 +318,7 @@ export function ReservationsPage() {
 function ReservationsContent({ driverId }: { driverId: number }) {
   const { stations, reservations, loaded, refresh } = useCharge()
   if (!loaded) {
-    return (
-      <div className="stack">
-        <CardSkeleton lines={2} />
-        <CardSkeleton lines={4} />
-      </div>
-    )
+    return <DataSkeleton rows={4} />
   }
   if (stations.length === 0) {
     return (
@@ -341,7 +329,7 @@ function ReservationsContent({ driverId }: { driverId: number }) {
   }
   const onChange = () => void refresh()
   return (
-    <div className="card card--padded reservations">
+    <div className="reservations">
       <ReservationSummary reservations={reservations} />
       <ReservationForm driverId={driverId} stations={stations} onCreated={onChange} />
       <ReservationTable reservations={reservations} stations={stations} onChange={onChange} />

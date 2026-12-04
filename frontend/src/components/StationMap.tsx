@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
-import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
+import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap, useMapEvent } from 'react-leaflet'
 import { ChevronRight, Minus, Navigation, Plus } from 'lucide-react'
 import { counted } from '../lib/plural'
 import type { Station } from '../api/voltpark'
 import { shortName } from '../lib/format'
+import { groupPins } from '../lib/pins'
 import { A1_PATH } from '../lib/regions'
 import { stationCounts, stationState, type ChargerState } from '../lib/status'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { ICON_STROKE } from './ui'
 
 const TUNIS: [number, number] = [36.8065, 10.1815]
@@ -27,10 +29,15 @@ const TILES_ATTRIBUTION =
 const STATIONS_ATTRIBUTION =
   'Bornes : <a href="https://openchargemap.org">Open Charge Map</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)'
 
-/** Distance minimale (px) entre deux epingles ; plus proches, elles sont ecartees en cercle. */
-const MIN_PIN_DISTANCE = 40
-
-type Offsets = Map<number | undefined, [number, number]>
+/**
+ * Taille des epingles et distance (px) sous laquelle elles se recouvrent et sont groupees ;
+ * plus petites sur telephone, pour garder la forme du corridor.
+ */
+type PinScale = { radius: number; normal: readonly [number, number]; selected: readonly [number, number] }
+const COMPACT: PinScale = { radius: 26, normal: [24, 32], selected: [32, 42] }
+const REGULAR: PinScale = { radius: 34, normal: [32, 42], selected: [40, 52] }
+/** Au zoom maximal, plus de groupe : chaque station a son epingle. */
+const MAX_ZOOM = 16
 
 /** Icones des epingles (traces lucide) : eclair = libre, horloge = occupee, croix = hors service. */
 const PIN_ICONS: Record<ChargerState, string> = {
@@ -54,94 +61,125 @@ function pinMarkup(state: ChargerState) {
   )
 }
 
-/** Epingle : couleur et icone selon l'etat de la station ; l'epingle choisie est plus grande, couleur accent. */
-function pinIcon(station: Station, selected: boolean, offset: [number, number] = [0, 0]): L.DivIcon {
+/** Epingle : couleur et icone selon l'etat de la station ; l'epingle choisie est plus grande, sur fond --primary. */
+function pinIcon(station: Station, selected: boolean, scale: PinScale): L.DivIcon {
   const state = stationState(station)
-  const [dx, dy] = offset
+  const [width, height] = selected ? scale.selected : scale.normal
   return L.divIcon({
     className: `pin pin--${state} ${selected ? 'pin--selected' : ''}`,
     html: pinMarkup(state),
-    iconSize: selected ? [40, 52] : [32, 42],
-    iconAnchor: selected ? [20 - dx, 51 - dy] : [16 - dx, 41 - dy],
-    popupAnchor: [dx, (selected ? -48 : -38) + dy],
+    iconSize: [width, height],
+    iconAnchor: [width / 2, height - 1],
+    popupAnchor: [0, 4 - height],
   })
 }
 
-/** Panneaux "A1" poses le long du trace de l'autoroute. */
-const A1_SHIELD = L.divIcon({ className: 'a1-shield', html: 'A1', iconSize: [26, 18], iconAnchor: [13, 9] })
-const A1_SHIELD_POINTS = [0.2, 0.5, 0.8].map((f) => A1_PATH[Math.round(f * (A1_PATH.length - 1))])
+/** Meilleur etat d'un groupe : une borne libre quelque part suffit. */
+function groupState(stations: Station[]): ChargerState {
+  const states = stations.map(stationState)
+  return states.includes('available') ? 'available' : states.includes('occupied') ? 'occupied' : 'out'
+}
 
-/**
- * Ecarte les epingles qui se chevauchent au niveau de zoom courant : chaque groupe d'epingles
- * trop proches est dispose en cercle autour de son centre. Ce n'est pas un regroupement :
- * chaque station garde son epingle. Recalcule a chaque zoom.
- */
-function Declutter({ stations, onChange }: { stations: Station[]; onChange: (offsets: Offsets) => void }) {
+/** Pastille d'un groupe de stations trop proches a ce zoom : leur nombre, dans la couleur de leur etat. */
+function badgeIcon(stations: Station[], selected: boolean): L.DivIcon {
+  return L.divIcon({
+    className: `pin-badge pin-badge--${groupState(stations)} ${selected ? 'pin-badge--selected' : ''}`,
+    html: String(stations.length),
+    iconSize: [30, 30],
+    // posee au-dessus du point, comme la tete d'une epingle
+    iconAnchor: [15, 30],
+  })
+}
+
+/** Panneau "A1" pose sur le trace de l'autoroute. */
+const A1_SHIELD = L.divIcon({ className: 'a1-shield', html: 'A1', iconSize: [24, 16], iconAnchor: [12, 8] })
+const A1_SHIELD_POINT = A1_PATH[Math.round(0.36 * (A1_PATH.length - 1))]
+
+const latLng = (s: Station): [number, number] => [s.latitude ?? TUNIS[0], s.longitude ?? TUNIS[1]]
+
+/** Epingles et pastilles au zoom courant : toujours sur les coordonnees reelles d'une station. */
+function StationPins({ stations, selectedId, popupId, scale, onSelect, onOpen }: {
+  stations: Station[]
+  selectedId?: number
+  popupId?: number
+  scale: PinScale
+  onSelect: (station: Station) => void
+  onOpen: (station: Station) => void
+}) {
   const map = useMap()
+  const [zoom, setZoom] = useState(() => map.getZoom())
+  const markers = useRef(new Map<number, L.Marker>())
+  useMapEvent('zoomend', () => setZoom(map.getZoom()))
+
+  const groups = useMemo(() => {
+    const byId = new Map(stations.map((s) => [s.id ?? 0, s]))
+    const points = stations.map((s) => {
+      const { x, y } = map.project(latLng(s), zoom)
+      return { id: s.id ?? 0, x, y }
+    })
+    return groupPins(points, zoom >= MAX_ZOOM ? 0 : scale.radius).map(({ anchor, members }) => ({
+      anchor: byId.get(anchor.id) as Station,
+      stations: members.map((m) => byId.get(m.id) as Station),
+    }))
+  }, [map, stations, zoom, scale])
+
+  // la bulle de la station choisie est ouverte
   useEffect(() => {
-    const compute = () => {
-      const points = stations
-        .filter((s) => s.latitude != null && s.longitude != null)
-        .map((s) => ({ id: s.id, p: map.latLngToLayerPoint([s.latitude as number, s.longitude as number]) }))
+    if (popupId == null) return
+    const timer = setTimeout(() => markers.current.get(popupId)?.openPopup(), 300)
+    return () => clearTimeout(timer)
+  }, [popupId, stations])
 
-      // groupes initiaux : epingles reliees de proche en proche a moins de MIN_PIN_DISTANCE
-      let groups: Array<typeof points> = []
-      for (const point of points) {
-        const near = groups.filter((g) => g.some((other) => other.p.distanceTo(point.p) < MIN_PIN_DISTANCE))
-        groups = groups.filter((g) => !near.includes(g))
-        groups.push([point, ...near.flat()])
+  return groups.map(({ anchor, stations: members }) => {
+    if (members.length > 1) {
+      const zoomIn = () => {
+        const bounds = L.latLngBounds(members.map(latLng))
+        // au moins un cran : un groupe tres serre se separe toujours en zoomant
+        const target = Math.max(map.getZoom() + 1, map.getBoundsZoom(bounds.pad(0.3)))
+        map.setView(bounds.getCenter(), Math.min(MAX_ZOOM, target))
       }
-
-      // chaque groupe est dispose en cercle ; si deux epingles se genent encore, on fusionne leurs groupes
-      const layout = () => {
-        const placed: Array<{ id: number | undefined; x: number; y: number; group: number }> = []
-        groups.forEach((group, index) => {
-          if (group.length === 1) {
-            placed.push({ id: group[0].id, x: group[0].p.x, y: group[0].p.y, group: index })
-            return
-          }
-          const cx = group.reduce((sum, g) => sum + g.p.x, 0) / group.length
-          const cy = group.reduce((sum, g) => sum + g.p.y, 0) / group.length
-          const radius = Math.max(MIN_PIN_DISTANCE / (2 * Math.sin(Math.PI / group.length)), MIN_PIN_DISTANCE / 2 + 6)
-          group.forEach((g, i) => {
-            const angle = (2 * Math.PI * i) / group.length - Math.PI / 2
-            placed.push({ id: g.id, x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle), group: index })
-          })
-        })
-        return placed
-      }
-      let placed = layout()
-      for (let round = 0; round < 6; round++) {
-        let merged = false
-        outer: for (const a of placed) {
-          for (const b of placed) {
-            if (a.group !== b.group && Math.hypot(a.x - b.x, a.y - b.y) < MIN_PIN_DISTANCE) {
-              const [keep, drop] = a.group < b.group ? [a.group, b.group] : [b.group, a.group]
-              groups[keep] = [...groups[keep], ...groups[drop]]
-              groups.splice(drop, 1)
-              merged = true
-              break outer
-            }
-          }
-        }
-        if (!merged) break
-        placed = layout()
-      }
-
-      const offsets: Offsets = new Map()
-      for (const pin of placed) {
-        const origin = points.find((pt) => pt.id === pin.id)
-        if (origin) offsets.set(pin.id, [pin.x - origin.p.x, pin.y - origin.p.y])
-      }
-      onChange(offsets)
+      return (
+        <Marker
+          key={`group-${members.map((s) => s.id).join('-')}`}
+          position={latLng(anchor)}
+          icon={badgeIcon(members, members.some((s) => s.id === selectedId))}
+          zIndexOffset={500}
+          title={`${counted(members.length, 'station')} : ${members.map((s) => s.name).join(', ')}. Zoomer`}
+          eventHandlers={{
+            click: zoomIn,
+            keypress: (event) => event.originalEvent.key === 'Enter' && zoomIn(),
+          }}
+        />
+      )
     }
-    compute()
-    map.on('zoomend', compute)
-    return () => {
-      map.off('zoomend', compute)
-    }
-  }, [map, stations, onChange])
-  return null
+    const counts = stationCounts(anchor)
+    const selected = anchor.id === selectedId
+    return (
+      <Marker
+        key={anchor.id}
+        position={latLng(anchor)}
+        icon={pinIcon(anchor, selected, scale)}
+        zIndexOffset={selected ? 1000 : 0}
+        eventHandlers={{ click: () => onSelect(anchor) }}
+        title={`${anchor.name} : ${counted(counts.available, 'disponible')} sur ${counts.total}`}
+        ref={(marker) => {
+          if (anchor.id == null) return
+          if (marker) markers.current.set(anchor.id, marker)
+          else markers.current.delete(anchor.id)
+        }}
+      >
+        <Popup className="station-popup" closeButton={false} maxWidth={280} autoPanPaddingTopLeft={[24, 64]} autoPanPaddingBottomRight={[24, 24]}>
+          <button type="button" className="station-popup__body" onClick={() => onOpen(anchor)}>
+            <strong>{shortName(anchor.name)}</strong>
+            <span className={`station-popup__meta station-popup__meta--${stationState(anchor)}`}>
+              {counted(counts.available, 'disponible')}
+              <ChevronRight size={16} strokeWidth={2} aria-hidden />
+            </span>
+          </button>
+        </Popup>
+      </Marker>
+    )
+  })
 }
 
 /**
@@ -166,7 +204,7 @@ function FitStations({ stations, corridor, topInset }: { stations: Station[]; co
       fitting = true
       map.invalidateSize()
       if (coords.length > 1)
-        map.fitBounds(coords, { paddingTopLeft: [48, topInset], paddingBottomRight: [72, 48], maxZoom: 14, animate: false })
+        map.fitBounds(coords, { paddingTopLeft: [32, topInset], paddingBottomRight: [72, 24], maxZoom: 14, animate: false })
       else if (coords.length === 1) map.setView(coords[0], 14, { animate: false })
       fitting = false
     }
@@ -209,7 +247,7 @@ function MapControls({ onLocated }: { onLocated: (position: [number, number]) =>
       </div>
       <button
         type="button"
-        className="map-button map-button--single"
+        className="map-button"
         aria-label="Me localiser"
         disabled={busy}
         onClick={() => {
@@ -247,13 +285,18 @@ function Legend() {
             </li>
           ))}
           <li>
+            <span className="pin-badge pin-badge--mini" aria-hidden>
+              3
+            </span>
+            Stations proches (zoomer)
+          </li>
+          <li>
             <span className="map-legend__a1" aria-hidden />
             Autoroute A1
           </li>
         </ul>
       )}
       <button type="button" className="map-chip" aria-expanded={open} aria-controls="map-legend-panel" onClick={() => setOpen((o) => !o)}>
-        <span className="map-chip__dot" aria-hidden />
         Légende
       </button>
     </div>
@@ -276,29 +319,12 @@ export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, on
   topInset?: number
 }) {
   const [tiles, setTiles] = useState({ loaded: 0, failed: 0 })
-  const [offsets, setOffsets] = useState<Offsets>(new Map())
-  const markers = useRef(new Map<number, L.Marker>())
-  const icons = useMemo(
-    () =>
-      new Map(
-        stations.map((s) => [
-          s.id,
-          { normal: pinIcon(s, false, offsets.get(s.id)), selected: pinIcon(s, true, offsets.get(s.id)) },
-        ]),
-      ),
-    [stations, offsets],
-  )
+  const desktop = useMediaQuery('(min-width: 1024px)')
+  const located = useMemo(() => stations.filter((s) => s.latitude != null && s.longitude != null), [stations])
 
   useEffect(() => {
     if (tiles.loaded === 0 && tiles.failed >= TILE_ERRORS_BEFORE_FALLBACK) onTilesFailed()
   }, [tiles, onTilesFailed])
-
-  // la bulle de la station choisie est ouverte
-  useEffect(() => {
-    if (popupId == null) return
-    const timer = setTimeout(() => markers.current.get(popupId)?.openPopup(), 300)
-    return () => clearTimeout(timer)
-  }, [popupId, stations])
 
   return (
     <div className="map">
@@ -306,49 +332,25 @@ export function StationMap({ stations, selectedId, popupId, onSelect, onOpen, on
         <TileLayer
           attribution={`${TILES_ATTRIBUTION} | ${STATIONS_ATTRIBUTION}`}
           url={TILES_URL}
-          maxZoom={16}
+          maxZoom={MAX_ZOOM}
           eventHandlers={{
             tileload: () => setTiles((t) => (t.loaded > 0 ? t : { ...t, loaded: 1 })),
             tileerror: () => setTiles((t) => ({ ...t, failed: t.failed + 1 })),
           }}
         />
         {/* options en props (et non pathOptions) : la classe n'est appliquee qu'a la creation du trace */}
-        <Polyline positions={A1_PATH} className="map-a1" weight={3} dashArray="8 7" interactive={false} />
-        {A1_SHIELD_POINTS.map((point, i) => (
-          <Marker key={i} position={point} icon={A1_SHIELD} interactive={false} keyboard={false} />
-        ))}
+        <Polyline positions={A1_PATH} className="map-a1" weight={2} interactive={false} />
+        {desktop && <Marker position={A1_SHIELD_POINT} icon={A1_SHIELD} interactive={false} keyboard={false} />}
+        <StationPins
+          stations={located}
+          selectedId={selectedId}
+          popupId={popupId}
+          scale={desktop ? REGULAR : COMPACT}
+          onSelect={onSelect}
+          onOpen={onOpen}
+        />
+        {/* apres StationPins, qui ecoute deja le zoom quand la carte est cadree */}
         <FitStations stations={stations} corridor={fitCorridor ? A1_PATH : undefined} topInset={topInset} />
-        <Declutter stations={stations} onChange={setOffsets} />
-        {stations.map((station) => {
-          const counts = stationCounts(station)
-          const selected = station.id === selectedId
-          const icon = icons.get(station.id)
-          return (
-            <Marker
-              key={station.id}
-              position={[station.latitude ?? TUNIS[0], station.longitude ?? TUNIS[1]]}
-              icon={selected ? icon?.selected : icon?.normal}
-              zIndexOffset={selected ? 1000 : 0}
-              eventHandlers={{ click: () => onSelect(station) }}
-              title={`${station.name} : ${counted(counts.available, 'disponible')} sur ${counts.total}`}
-              ref={(marker) => {
-                if (station.id == null) return
-                if (marker) markers.current.set(station.id, marker)
-                else markers.current.delete(station.id)
-              }}
-            >
-              <Popup className="station-popup" closeButton={false} maxWidth={280} autoPanPaddingTopLeft={[24, 64]} autoPanPaddingBottomRight={[24, 24]}>
-                <button type="button" className="station-popup__body" onClick={() => onOpen(station)}>
-                  <strong>{shortName(station.name)}</strong>
-                  <span className={`station-popup__meta station-popup__meta--${stationState(station)}`}>
-                    {counted(counts.available, 'disponible')}
-                    <ChevronRight size={16} strokeWidth={2} aria-hidden />
-                  </span>
-                </button>
-              </Popup>
-            </Marker>
-          )
-        })}
         {userPosition && <CircleMarker center={userPosition} radius={8} className="map-me" />}
         <MapControls onLocated={onLocated} />
       </MapContainer>

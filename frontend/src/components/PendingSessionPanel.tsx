@@ -35,12 +35,11 @@ export function PendingSessionPanel({ session }: { session: Session }) {
   const busy = busyKey !== null || cancelling
   const station = shortName(stationOf(session.chargerId)?.name)
   return (
-    <section className="card card--padded pending" aria-label="Démarrage en attente">
-      <span className="pending__icon tone-warning" aria-hidden>
-        <Clock3 size={24} strokeWidth={2} />
-      </span>
-      <h2>Démarrage en attente</h2>
-      <p className="muted pending__text">
+    <section className="pending" aria-label="Démarrage en attente">
+      <h2 className="pending__title">
+        <Clock3 size={20} strokeWidth={2} className="tone-warning" aria-hidden /> Démarrage en attente
+      </h2>
+      <p className="pending__text">
         La {chargerLabel(session.chargerId).toLowerCase()} ({session.chargerId}){station && ` de ${station}`} n’a pas pu être jointe à{' '}
         {formatTime(session.startedAt)}. Elle reste gardée pour vous : relancez le démarrage dans un instant, ou annulez pour la libérer.
       </p>

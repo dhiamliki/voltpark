@@ -79,6 +79,8 @@ message SessionProgress {
   double energy_kwh = 4;
   int32 soc_percent = 5;
   int32 estimated_minutes_remaining = 6;
+  // Horodatage de la premiere mesure : timestamp - started_at est la duree mesuree.
+  google.protobuf.Timestamp started_at = 7;
 }
 
 message GetSessionEnergyRequest {

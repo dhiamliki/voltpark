@@ -63,7 +63,7 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record StationsFile(List<StationData> stations) {
+    record StationsFile(Map<String, String> latinNames, List<StationData> stations) {
     }
 
     /** Prix simules en TND/kWh (base, heures pleines, heures creuses) et TND/min d'occupation. */
@@ -137,6 +137,8 @@ public class DataInitializer implements CommandLineRunner {
 
         if (stationRepository.count() == 0) {
             seedStations();
+        } else {
+            relabelStations();
         }
 
         if (sessionRepository.count() == 0 && invoiceRepository.count() == 0 && reservationRepository.count() == 0) {
@@ -208,9 +210,49 @@ public class DataInitializer implements CommandLineRunner {
         log.info("Preloaded {} stations (Open Charge Map) and {} chargers in session-service", stations.size(), chargerCount);
     }
 
+    /**
+     * Base deja remplie : les libelles en alphabet latin remplacent les valeurs d'origine d'Open Charge Map.
+     * Une valeur modifiee par l'administration n'est pas touchee.
+     */
+    private void relabelStations() {
+        StationsFile file = readFile();
+        Map<String, Station> stations = new HashMap<>();
+        stationRepository.findAll().forEach(s -> stations.put(s.getCode(), s));
+        for (StationData original : file.stations()) {
+            StationData labelled = latin(original, file.latinNames());
+            Station station = stations.get(stationCode(original.ocmId()));
+            if (station == null || labelled.equals(original)) {
+                continue;
+            }
+            if (Objects.equals(station.getName(), original.name())) {
+                station.setName(labelled.name());
+            }
+            if (Objects.equals(station.getAddress(), addressOf(original))) {
+                station.setAddress(addressOf(labelled));
+            }
+            if (Objects.equals(station.getCity(), original.town())) {
+                station.setCity(labelled.town());
+            }
+        }
+    }
+
+    /** Nom, adresse et ville en alphabet latin quand la table du fichier les connait. */
+    static StationData latin(StationData s, Map<String, String> names) {
+        return new StationData(s.ocmId(), names.getOrDefault(s.name(), s.name()),
+                s.address() == null ? null : names.getOrDefault(s.address(), s.address()),
+                s.town() == null ? null : names.getOrDefault(s.town(), s.town()),
+                s.latitude(), s.longitude(), s.operator(), s.corridor(), s.connections());
+    }
+
+    /** Stations du fichier, avec leurs libelles en alphabet latin. */
     static List<StationData> readStations() {
+        StationsFile file = readFile();
+        return file.stations().stream().map(s -> latin(s, file.latinNames())).toList();
+    }
+
+    private static StationsFile readFile() {
         try (InputStream in = new ClassPathResource(STATIONS_FILE).getInputStream()) {
-            return new ObjectMapper().readValue(in, StationsFile.class).stations();
+            return new ObjectMapper().readValue(in, StationsFile.class);
         } catch (IOException e) {
             throw new UncheckedIOException("Lecture impossible de " + STATIONS_FILE, e);
         }

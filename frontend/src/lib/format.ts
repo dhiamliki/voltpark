@@ -22,13 +22,21 @@ export const connectorOf = (powerKw?: number | null) => (powerKw != null && powe
 export const formatDateTime = (iso?: string | null) => (iso ? dateTimeFormat.format(new Date(iso)) : '—')
 export const formatTime = (iso?: string | null) => (iso ? timeFormat.format(new Date(iso)) : '—')
 
-/** Duree en hh:mm:ss. */
-export function formatDuration(totalSeconds: number): string {
+/** Duree en hh:mm:ss ("—" sans duree connue). */
+export function formatDuration(totalSeconds: number | null): string {
+  if (totalSeconds == null) return '—'
   const seconds = Math.max(0, Math.floor(totalSeconds))
   const h = Math.floor(seconds / 3600)
   const m = Math.floor((seconds % 3600) / 60)
   const s = seconds % 60
   return [h, m, s].map((part) => String(part).padStart(2, '0')).join(':')
+}
+
+/** Duree approchee : "~ 46 min", "~ 1 h 46". */
+export function formatRemaining(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60))
+  if (minutes < 60) return `~ ${minutes} min`
+  return `~ ${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`
 }
 
 export function initials(name?: string): string {

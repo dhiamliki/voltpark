@@ -33,6 +33,11 @@ public class ChargingSession {
 
     private Instant chargeCompletedAt;
 
+    // premiere et derniere mesure d'energie (energy-service) : duree de charge affichee
+    private Instant meteringStartedAt;
+
+    private Instant meteringEndedAt;
+
     @Column(precision = 10, scale = 3)
     private BigDecimal totalEnergyKwh = BigDecimal.ZERO;
 
@@ -131,6 +136,19 @@ public class ChargingSession {
 
     public void setChargeCompletedAt(Instant chargeCompletedAt) {
         this.chargeCompletedAt = chargeCompletedAt;
+    }
+
+    public Instant getMeteringStartedAt() {
+        return meteringStartedAt;
+    }
+
+    public Instant getMeteringEndedAt() {
+        return meteringEndedAt;
+    }
+
+    public void setMeteringPeriod(Instant startedAt, Instant endedAt) {
+        this.meteringStartedAt = startedAt;
+        this.meteringEndedAt = endedAt;
     }
 
     public BigDecimal getTotalEnergyKwh() {

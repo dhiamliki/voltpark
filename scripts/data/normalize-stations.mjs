@@ -11,7 +11,7 @@
 //   - les connecteurs sont regroupes par type (CCS, CHAdeMO, Type 2), puissance et courant ;
 //   - une station est rattachee au corridor "A1" si son adresse cite l'A1 ou si elle est
 //     a moins de toleranceKm (3 km) du trace approximatif de data/a1-path.json.
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -111,11 +111,16 @@ const stations = pois
   .filter((s) => s.connections.length > 0)
   .sort((a, b) => a.ocmId - b.ocmId);
 
+// table des noms en alphabet latin : tenue a la main dans le fichier, conservee a chaque import
+const current = join(root, "data", "stations-tn.json");
+const latinNames = existsSync(current) ? JSON.parse(readFileSync(current, "utf8")).latinNames ?? {} : {};
+
 const result = {
   source: "Open Charge Map (https://openchargemap.org)",
   licence: "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
   fetchedAt: process.env.OCM_FETCHED_AT ?? new Date().toISOString().slice(0, 10),
   method: process.env.OCM_METHOD ?? "api",
+  latinNames,
   stations,
 };
 writeFileSync(output, JSON.stringify(result, null, 2) + "\n", "utf8");

@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { CalendarDays, Clock, FileText, Globe, History, Map as MapIcon, Search, Settings, Zap } from 'lucide-react'
+import { CalendarDays, FileText, Globe, History, Map as MapIcon, Search, Settings, Zap } from 'lucide-react'
 import { pageMeta } from '../lib/pages'
 import { currentTariffPeriod } from '../lib/tariff'
 import { useCharge } from '../state/ChargeContext'
@@ -95,33 +95,26 @@ function SearchField() {
   )
 }
 
-function TariffBadge() {
+function TariffPeriod() {
   const period = currentTariffPeriod()
   return (
-    <span
-      className={`tariff-pill ${period.isPeak ? 'tariff-pill--peak' : 'tariff-pill--offpeak'}`}
-      title={`${period.label} (${period.window}, heure de Tunis)`}
-    >
-      <Clock size={14} strokeWidth={ICON_STROKE} aria-hidden />
+    <span className="tariff" title={`${period.label} (${period.window}, heure de Tunis)`}>
       <strong>{period.code}</strong>
-      <span aria-hidden>·</span>
-      <span className="tariff-pill__detail">{period.label}</span>
+      <span>{period.label}</span>
     </span>
   )
 }
 
 function TopBar() {
   const { pathname } = useLocation()
-  const meta = pageMeta(pathname)
   return (
     <header className="topbar">
       <div className="topbar__title">
-        <h1>{meta.title}</h1>
-        <p>{meta.subtitle}</p>
+        <h1>{pageMeta(pathname).title}</h1>
       </div>
       <SearchField />
       <div className="topbar__actions">
-        <TariffBadge />
+        <TariffPeriod />
         <NotificationBell />
       </div>
     </header>
@@ -133,7 +126,7 @@ function MobileHeader() {
   return (
     <header className="mobile-header">
       <Logo plain />
-      <TariffBadge />
+      <TariffPeriod />
       <NotificationBell />
     </header>
   )

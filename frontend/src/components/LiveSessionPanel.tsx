@@ -1,32 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Square, Timer, Zap } from 'lucide-react'
+import { Square, Timer } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { voltpark, type Session } from '../api/voltpark'
 import { connectorName, powerLabel } from '../lib/chargers'
-import { chargerLabel, formatDuration, formatKw, formatKwh, formatMoney, shortName } from '../lib/format'
-import { SIMULATION_FACTOR, SIMULATION_HINT, simulatedSeconds } from '../lib/simulation'
+import { chargerLabel, formatDuration, formatKw, formatKwh, formatMoney, formatRemaining, shortName } from '../lib/format'
+import { SIMULATION_FACTOR, SIMULATION_HINT } from '../lib/simulation'
+import { meteredSeconds, remainingSeconds } from '../lib/stats'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { useCharge } from '../state/ChargeContext'
 import { ConfirmDialog } from './ConfirmDialog'
 import { PowerChart } from './PowerChart'
 import { ProgressRing } from './ProgressRing'
-import { ErrorBanner, ICON_STROKE, Pill } from './ui'
-
-function useRealElapsed(startedAt?: string) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  return startedAt ? Math.max(0, (now - new Date(startedAt).getTime()) / 1000) : 0
-}
+import { ErrorBanner, ICON_STROKE, Pill, Qty } from './ui'
 
 /** Pastille "Simulation x60" avec une info-bulle (survol et focus clavier). */
 export function SimulationChip() {
   return (
     <span className="sim-chip" tabIndex={0} aria-describedby="sim-tooltip">
-      <Pill tone="neutral" icon={<Timer size={13} strokeWidth={2} aria-hidden />}>
+      <Pill tone="neutral" icon={<Timer size={14} strokeWidth={2} aria-hidden />}>
         Simulation ×{SIMULATION_FACTOR}
       </Pill>
       <span id="sim-tooltip" role="tooltip" className="sim-chip__tooltip">
@@ -45,7 +37,8 @@ export function LiveSessionPanel({ session }: { session: Session }) {
   const navigate = useNavigate()
   const { live, stationOf, refresh } = useCharge()
   const { state, latest, points, times } = live
-  const realElapsed = useRealElapsed(session.startedAt)
+  // duree, energie, puissance et axe du temps : tous tires des mesures de la borne
+  const elapsed = meteredSeconds(latest?.startedAt, latest?.timestamp)
   const [confirming, setConfirming] = useState(false)
   const [stopping, setStopping] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
@@ -53,8 +46,8 @@ export function LiveSessionPanel({ session }: { session: Session }) {
   const compact = !useMediaQuery('(min-width: 1024px)')
   const charger = station?.chargers?.find((c) => c.id === session.chargerId)
 
-  const minutes = latest?.estimatedMinutesRemaining
-  const ringLabel = minutes == null || minutes < 0 ? 'estimation…' : minutes === 0 ? 'chargée' : `~ ${minutes} min`
+  const remaining = remainingSeconds(live.socs, times)
+  const ringLabel = remaining == null ? 'estimation…' : remaining === 0 ? 'chargée' : formatRemaining(remaining)
 
   async function stop() {
     if (!session.id) return
@@ -72,14 +65,12 @@ export function LiveSessionPanel({ session }: { session: Session }) {
   }
 
   return (
-    <section className="card live" aria-label="Charge en cours">
+    <section className="live" aria-label="Charge en cours">
       <header className="live__header">
-        <Zap size={20} strokeWidth={2} fill="currentColor" className="live__bolt" aria-hidden />
         <h2 className="live__title">
           <span>{station ? shortName(station.name) : 'Charge en cours'}</span>
           <span className="live__meta">
-            {' '}
-            · {chargerLabel(session.chargerId)}
+            {chargerLabel(session.chargerId)}
             {charger && ` · ${connectorName(charger)} ${powerLabel(charger.maxPowerKw)}`}
           </span>
         </h2>
@@ -89,7 +80,7 @@ export function LiveSessionPanel({ session }: { session: Session }) {
               Live
             </Pill>
           )}
-          {(state === 'waiting' || state === 'connecting') && <Pill tone="warning" icon={<Timer size={13} strokeWidth={2} aria-hidden />}>En attente des mesures</Pill>}
+          {(state === 'waiting' || state === 'connecting') && <Pill tone="warning" icon={<Timer size={14} strokeWidth={2} aria-hidden />}>En attente des mesures</Pill>}
           {state === 'ended' && <Pill tone="neutral">Terminée</Pill>}
           <SimulationChip />
         </span>
@@ -98,28 +89,28 @@ export function LiveSessionPanel({ session }: { session: Session }) {
       <ErrorBanner error={error} title="L’arrêt a échoué" />
 
       <div className="live__main">
-        <ProgressRing percent={latest?.socPercent ?? null} label={latest ? ringLabel : 'connexion…'} size={compact ? 132 : 168} stroke={compact ? 12 : 14} />
+        <ProgressRing percent={latest?.socPercent ?? null} label={latest ? ringLabel : 'connexion…'} size={compact ? 136 : 168} stroke={compact ? 8 : 10} />
         <dl className="live__stats">
           <div>
             <dt>Puissance</dt>
             <dd>
-              {formatKw(latest?.powerKw)} <span className="unit">kW</span>
+              <Qty>{`${formatKw(latest?.powerKw)} kW`}</Qty>
             </dd>
           </div>
           <div>
             <dt>Énergie</dt>
             <dd>
-              {formatKwh(latest?.energyKwh)} <span className="unit">kWh</span>
+              <Qty>{`${formatKwh(latest?.energyKwh)} kWh`}</Qty>
             </dd>
           </div>
-          <div title={`Temps réel écoulé : ${formatDuration(realElapsed)}`}>
+          <div>
             <dt>Durée</dt>
-            <dd>{formatDuration(simulatedSeconds(realElapsed))}</dd>
+            <dd>{formatDuration(elapsed)}</dd>
           </div>
         </dl>
       </div>
 
-      <PowerChart points={points} times={times} origin={session.startedAt ? new Date(session.startedAt).getTime() : undefined} />
+      <PowerChart points={points} times={times} origin={latest?.startedAt ? new Date(latest.startedAt).getTime() : undefined} />
 
       <div className="live__actions">
         <button type="button" className="btn btn--danger-outline live__stop" onClick={() => setConfirming(true)} disabled={stopping}>

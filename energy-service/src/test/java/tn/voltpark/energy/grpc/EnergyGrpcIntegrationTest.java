@@ -117,6 +117,8 @@ class EnergyGrpcIntegrationTest {
         assertThat(latest.getSocPercent()).isEqualTo(42);
         assertThat(latest.getEnergyKwh()).isCloseTo(0.7, within(1e-9));
         assertThat(latest.getEstimatedMinutesRemaining()).isEqualTo(29);
+        // premiere mesure a 10:00:00, derniere a 10:01:00
+        assertThat(latest.getTimestamp().getSeconds() - latest.getStartedAt().getSeconds()).isEqualTo(60);
     }
 
     @Test

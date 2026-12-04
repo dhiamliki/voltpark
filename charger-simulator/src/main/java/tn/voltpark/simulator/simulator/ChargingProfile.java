@@ -3,6 +3,7 @@ package tn.voltpark.simulator.simulator;
 import com.google.protobuf.Timestamp;
 import tn.voltpark.energy.grpc.v1.MeterValue;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Random;
 
@@ -27,6 +28,7 @@ class ChargingProfile {
     private final double chargerMaxKw;
     private final double targetKw;
 
+    private Instant lastReadingAt;
     private double energyKwh;
     private double soc;
 
@@ -48,13 +50,20 @@ class ChargingProfile {
         return targetKw;
     }
 
-    /** Mesure suivante, une seconde reelle (soit timeFactor secondes de charge) apres la precedente. */
+    /**
+     * Mesure a l'instant donne : l'energie ajoutee est la puissance pendant le temps reellement ecoule
+     * depuis la mesure precedente (x timeFactor). La premiere mesure ouvre le compteur a 0 kWh :
+     * energie = puissance moyenne x duree entre la premiere et la derniere mesure.
+     */
     MeterValue next(Instant now) {
         double taper = soc < 80 ? 1.0 : Math.max(0.2, (100 - soc) / 20.0);
         double powerKw = Math.min(chargerMaxKw, targetKw * taper * (0.97 + random.nextDouble() * 0.06));
 
-        energyKwh += powerKw * timeFactor / 3600.0;
-        soc = Math.min(100.0, soc + powerKw * timeFactor / 3600.0 / BATTERY_CAPACITY_KWH * 100);
+        double realSeconds = lastReadingAt == null ? 0 : Math.max(0, Duration.between(lastReadingAt, now).toMillis() / 1000.0);
+        lastReadingAt = now;
+        double addedKwh = powerKw * realSeconds * timeFactor / 3600.0;
+        energyKwh += addedKwh;
+        soc = Math.min(100.0, soc + addedKwh / BATTERY_CAPACITY_KWH * 100);
 
         return MeterValue.newBuilder()
                 .setSessionId(sessionId)

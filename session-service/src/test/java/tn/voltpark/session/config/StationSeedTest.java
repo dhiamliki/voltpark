@@ -26,6 +26,15 @@ class StationSeedTest {
     }
 
     @Test
+    void namesInArabicScriptGetTheLatinLabelOfTheFile() {
+        List<DataInitializer.StationData> stations = DataInitializer.readStations();
+
+        assertThat(stations).allSatisfy(s ->
+                assertThat(s.name() + s.address() + s.town()).doesNotContainPattern("\\p{InArabic}"));
+        assertThat(stations).extracting(DataInitializer.StationData::town).contains("L'Aouina", "Bouchemma");
+    }
+
+    @Test
     void idsAreDerivedFromOpenChargeMapId() {
         assertThat(DataInitializer.stationCode(460375)).isEqualTo("ST-OCM-460375");
         assertThat(DataInitializer.chargerId(460375, 1)).isEqualTo("CP-460375-1");

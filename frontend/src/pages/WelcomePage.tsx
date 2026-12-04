@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
-import { Menu, X, Zap } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import { Logo } from '../components/Layout'
 import { ErrorBanner, ICON_STROKE } from '../components/ui'
 import { useCharge } from '../state/ChargeContext'
@@ -75,8 +75,8 @@ export function WelcomePage({ section = 'home' }: { section?: LandingSection }) 
           </nav>
 
           <div className="landing-header__actions">
-            <button type="button" className="btn btn--primary btn--small" onClick={enterApp}>
-              <Zap size={15} strokeWidth={2} fill="currentColor" aria-hidden /> Accéder à la carte
+            <button type="button" className={`btn btn--small ${section === 'home' ? 'btn--ghost' : 'btn--primary'}`} onClick={enterApp}>
+              Accéder à la carte
             </button>
           </div>
 
@@ -112,7 +112,7 @@ export function WelcomePage({ section = 'home' }: { section?: LandingSection }) 
                   enterApp()
                 }}
               >
-                <Zap size={16} strokeWidth={2} fill="currentColor" aria-hidden /> Accéder à la carte
+                Accéder à la carte
               </button>
             </div>
           </nav>

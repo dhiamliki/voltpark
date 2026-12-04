@@ -7,6 +7,9 @@ import { DriverProvider } from '../state/DriverContext'
 import { json, mockApi } from '../test/mockApi'
 import { HistoryPage } from './HistoryPage'
 
+/** Une grandeur et son unite sont dans deux elements : on compare le texte complet. */
+const qty = (text: string) => (_: string, element: Element | null) => element?.className === 'qty' && element.textContent === text
+
 const sessions = [
   {
     id: 'h-1',
@@ -67,7 +70,7 @@ describe('Historique et factures', () => {
     )
     const table = await screen.findByRole('table')
     const row = within(table).getByText('28/11/2026').closest('tr') as HTMLElement
-    expect(within(row).getByText('12,960 DT')).toBeInTheDocument()
+    expect(within(row).getByText(qty('12,960 DT'))).toBeInTheDocument()
     expect(within(row).getByText('Shell Sidi Khelifa - Direction Tunis')).toBeInTheDocument()
     expect(within(row).getByText('01:12:34')).toBeInTheDocument()
     expect(within(row).getByRole('link', { name: 'Facture n° 7' })).toHaveAttribute('href', '/factures/7')
@@ -78,6 +81,6 @@ describe('Historique et factures', () => {
     // l'onglet Factures montre le meme montant
     await userEvent.click(screen.getByRole('tab', { name: 'Factures' }))
     const invoiceRow = within(await screen.findByRole('table')).getByText('28/11/2026').closest('tr') as HTMLElement
-    expect(within(invoiceRow).getByText('12,960 DT')).toBeInTheDocument()
+    expect(within(invoiceRow).getByText(qty('12,960 DT'))).toBeInTheDocument()
   })
 })

@@ -3,7 +3,7 @@
  * (l'API n'a pas d'endpoint de statistiques).
  */
 import type { Invoice, Session } from '../api/voltpark'
-import { SIMULATION_FACTOR } from './simulation'
+import { simulatedSeconds } from './simulation'
 
 /** Emissions evitees : estimation de 0,4 kg de CO2 par kWh (voiture thermique equivalente). */
 export const CO2_KG_PER_KWH = 0.4
@@ -54,8 +54,37 @@ export function durationSeconds(session: Session): number {
  */
 export const isSimulated = (session: Session) => session.transactionId != null
 
-/** Duree de charge affichee (recapitulatif, historique) : en temps simule pour une session simulee. */
-export function chargeSeconds(session: Session): number {
-  const real = durationSeconds(session)
-  return isSimulated(session) ? real * SIMULATION_FACTOR : real
+/** Secondes de charge simulee entre la premiere mesure et la mesure donnee. */
+export function meteredSeconds(first?: string | null, last?: string | null): number | null {
+  if (!first || !last) return null
+  return simulatedSeconds((new Date(last).getTime() - new Date(first).getTime()) / 1000)
+}
+
+/**
+ * Duree de charge affichee (recapitulatif, facture, historique). Session simulee : de la premiere a la
+ * derniere mesure, comme l'energie (ni l'attente du demarrage ni l'arret ne comptent) ; null si elle
+ * n'a pas de mesures.
+ */
+export function chargeSeconds(session: Session): number | null {
+  return isSimulated(session)
+    ? meteredSeconds(session.meteringStartedAt, session.meteringEndedAt)
+    : durationSeconds(session)
+}
+
+/**
+ * Temps restant jusqu'a 100 % (secondes de charge simulee, comme la duree), d'apres le rythme de la
+ * batterie dans les mesures recues. Le niveau est arrondi au %, on mesure donc entre deux passages
+ * d'un % au suivant ; null tant qu'il n'y en a pas eu deux.
+ */
+export function remainingSeconds(socs: number[], times: number[]): number | null {
+  if (socs.length === 0) return null
+  const last = socs.length - 1
+  if (socs[last] >= 100) return 0
+  const changes = socs.map((_, i) => i).filter((i) => i > 0 && socs[i] > socs[i - 1])
+  const from = changes[0]
+  const to = changes[changes.length - 1]
+  if (from == null || to == null || from === to) return null
+  const msPerPercent = (times[to] - times[from]) / (socs[to] - socs[from])
+  const realMs = (100 - socs[to]) * msPerPercent - (times[last] - times[to])
+  return simulatedSeconds(realMs / 1000)
 }

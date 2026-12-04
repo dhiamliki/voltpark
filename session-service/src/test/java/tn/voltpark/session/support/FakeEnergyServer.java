@@ -1,5 +1,6 @@
 package tn.voltpark.session.support;
 
+import com.google.protobuf.Timestamp;
 import io.grpc.Server;
 import io.grpc.Status;
 import io.grpc.inprocess.InProcessServerBuilder;
@@ -39,6 +40,8 @@ public final class FakeEnergyServer extends EnergyServiceGrpc.EnergyServiceImplB
     private volatile double totalKwh;
     private volatile double peakKwh;
     private volatile double offPeakKwh;
+    private volatile long firstReading;
+    private volatile long lastReading;
     private volatile List<SessionProgress> progress = List.of();
 
     private FakeEnergyServer() {
@@ -50,6 +53,8 @@ public final class FakeEnergyServer extends EnergyServiceGrpc.EnergyServiceImplB
         totalKwh = 0;
         peakKwh = 0;
         offPeakKwh = 0;
+        firstReading = 0;
+        lastReading = 0;
         progress = List.of();
     }
 
@@ -58,6 +63,12 @@ public final class FakeEnergyServer extends EnergyServiceGrpc.EnergyServiceImplB
         totalKwh = total;
         peakKwh = peak;
         offPeakKwh = offPeak;
+    }
+
+    /** Horodatage (secondes Unix) de la premiere et de la derniere mesure. */
+    public void meteredBetween(long first, long last) {
+        firstReading = first;
+        lastReading = last;
     }
 
     public void failWith(Status status) {
@@ -80,12 +91,16 @@ public final class FakeEnergyServer extends EnergyServiceGrpc.EnergyServiceImplB
             response.onError(failure.asRuntimeException());
             return;
         }
-        response.onNext(SessionEnergy.newBuilder()
+        SessionEnergy.Builder energy = SessionEnergy.newBuilder()
                 .setSessionId(request.getSessionId())
                 .setTotalEnergyKwh(totalKwh)
                 .setPeakKwh(peakKwh)
-                .setOffPeakKwh(offPeakKwh)
-                .build());
+                .setOffPeakKwh(offPeakKwh);
+        if (firstReading > 0) {
+            energy.setStartedAt(Timestamp.newBuilder().setSeconds(firstReading))
+                    .setLastReadingAt(Timestamp.newBuilder().setSeconds(lastReading));
+        }
+        response.onNext(energy.build());
         response.onCompleted();
     }
 

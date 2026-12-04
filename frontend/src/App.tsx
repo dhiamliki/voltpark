@@ -1,7 +1,6 @@
 import { Link, Navigate, Route, Routes } from 'react-router'
-import { Compass } from 'lucide-react'
 import { Layout } from './components/Layout'
-import { EmptyState, ICON_STROKE } from './components/ui'
+import { EmptyState } from './components/ui'
 import { ChargePage } from './pages/ChargePage'
 import { HistoryPage } from './pages/HistoryPage'
 import { InvoiceDetailPage } from './pages/InvoicesPage'
@@ -13,9 +12,8 @@ import { WelcomePage } from './pages/WelcomePage'
 
 function NotFound() {
   return (
-    <div className="card">
+    <div>
       <EmptyState
-        icon={<Compass size={24} strokeWidth={ICON_STROKE} />}
         title="Page introuvable"
         text="Cette adresse ne correspond à aucune page."
         action={
