@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { PowerChart } from '../components/PowerChart'
-import { chargeSeconds, meteredSeconds } from './stats'
+import { formatRemaining } from './format'
+import { chargeSeconds, meteredSeconds, remainingSeconds } from './stats'
 
 /** Mesures d'une charge : une par seconde environ (x60), apres 35 s d'attente du demarrage. */
 const createdAt = Date.parse('2026-12-04T08:00:00Z')
@@ -41,5 +42,34 @@ describe('energy = average power x duration', () => {
     expect(screen.getByText('0 min')).toBeInTheDocument()
     expect(screen.getByText('20 min')).toBeInTheDocument()
     expect(screen.queryByText('30 min')).not.toBeInTheDocument()
+  })
+})
+
+describe('remaining time', () => {
+  // batterie de 60 kWh partie de 30,4 % ; le niveau recu est arrondi au % inferieur, comme celui de la borne
+  const soc = (kwh: number) => 30.4 + (kwh / 60) * 100
+  const socs = readings.map((r) => Math.floor(soc(r.energyKwh)))
+  const times = readings.map((r) => Date.parse(r.timestamp))
+
+  it('is in simulated time and agrees with the power and the energy left', () => {
+    const energyLeft = ((100 - soc(last.energyKwh)) / 100) * 60
+    const expected = (energyLeft / averageKw) * 3600
+    const remaining = remainingSeconds(socs, times) ?? 0
+    expect(Math.abs(remaining - expected) / expected).toBeLessThan(0.1)
+    // duree deja passee + temps restant = duree d'une charge complete a cette puissance
+    const total = (meteredSeconds(last.startedAt, last.timestamp) ?? 0) + remaining
+    const full = (((100 - 30.4) / 100) * 60 * 3600) / averageKw
+    expect(Math.abs(total - full) / full).toBeLessThan(0.1)
+  })
+
+  it('waits for two level changes, and is zero when the battery is full', () => {
+    expect(remainingSeconds([], [])).toBeNull()
+    expect(remainingSeconds([40, 40, 41, 41], [0, 1000, 2000, 3000])).toBeNull()
+    expect(remainingSeconds([99, 100], [0, 1000])).toBe(0)
+  })
+
+  it('is written in minutes, then in hours', () => {
+    expect(formatRemaining(46 * 60)).toBe('~ 46 min')
+    expect(formatRemaining(106 * 60)).toBe('~ 1 h 46')
   })
 })

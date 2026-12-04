@@ -4,9 +4,9 @@ import { Square, Timer } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { voltpark, type Session } from '../api/voltpark'
 import { connectorName, powerLabel } from '../lib/chargers'
-import { chargerLabel, formatDuration, formatKw, formatKwh, formatMoney, shortName } from '../lib/format'
+import { chargerLabel, formatDuration, formatKw, formatKwh, formatMoney, formatRemaining, shortName } from '../lib/format'
 import { SIMULATION_FACTOR, SIMULATION_HINT } from '../lib/simulation'
-import { meteredSeconds } from '../lib/stats'
+import { meteredSeconds, remainingSeconds } from '../lib/stats'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { useCharge } from '../state/ChargeContext'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -46,8 +46,8 @@ export function LiveSessionPanel({ session }: { session: Session }) {
   const compact = !useMediaQuery('(min-width: 1024px)')
   const charger = station?.chargers?.find((c) => c.id === session.chargerId)
 
-  const minutes = latest?.estimatedMinutesRemaining
-  const ringLabel = minutes == null || minutes < 0 ? 'estimation…' : minutes === 0 ? 'chargée' : `~ ${minutes} min`
+  const remaining = remainingSeconds(live.socs, times)
+  const ringLabel = remaining == null ? 'estimation…' : remaining === 0 ? 'chargée' : formatRemaining(remaining)
 
   async function stop() {
     if (!session.id) return

@@ -15,6 +15,8 @@ export interface LiveView {
   points: number[]
   /** instant de chaque mesure (ms), pour l'axe du temps du graphique */
   times: number[]
+  /** niveau de batterie (%) de chaque mesure */
+  socs: number[]
 }
 
 interface LiveData extends Omit<LiveView, 'state'> {
@@ -22,7 +24,7 @@ interface LiveData extends Omit<LiveView, 'state'> {
   state: LiveState
 }
 
-const EMPTY = { latest: null, points: [] as number[], times: [] as number[] }
+const EMPTY = { latest: null, points: [] as number[], times: [] as number[], socs: [] as number[] }
 
 /**
  * Suivi en direct d'une session : EventSource sur GET /api/v1/sessions/{id}/live.
@@ -55,6 +57,7 @@ export function useLiveSession(sessionId: string | null): LiveView {
             latest: progress,
             points: [...(same ? previous.points : []), progress.powerKw ?? 0].slice(-MAX_POINTS),
             times: [...(same ? previous.times : []), at].slice(-MAX_POINTS),
+            socs: [...(same ? previous.socs : []), progress.socPercent ?? 0].slice(-MAX_POINTS),
           }
         })
       })
@@ -86,5 +89,5 @@ export function useLiveSession(sessionId: string | null): LiveView {
 
   if (typeof EventSource === 'undefined') return { state: 'unsupported', ...EMPTY }
   if (data.sessionId !== sessionId) return { state: 'connecting', ...EMPTY }
-  return { state: data.state, latest: data.latest, points: data.points, times: data.times }
+  return { state: data.state, latest: data.latest, points: data.points, times: data.times, socs: data.socs }
 }

@@ -32,6 +32,13 @@ export function formatDuration(totalSeconds: number | null): string {
   return [h, m, s].map((part) => String(part).padStart(2, '0')).join(':')
 }
 
+/** Duree approchee : "~ 46 min", "~ 1 h 46". */
+export function formatRemaining(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60))
+  if (minutes < 60) return `~ ${minutes} min`
+  return `~ ${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`
+}
+
 export function initials(name?: string): string {
   if (!name) return '?'
   const parts = name.trim().split(/\s+/)

@@ -70,3 +70,21 @@ export function chargeSeconds(session: Session): number | null {
     ? meteredSeconds(session.meteringStartedAt, session.meteringEndedAt)
     : durationSeconds(session)
 }
+
+/**
+ * Temps restant jusqu'a 100 % (secondes de charge simulee, comme la duree), d'apres le rythme de la
+ * batterie dans les mesures recues. Le niveau est arrondi au %, on mesure donc entre deux passages
+ * d'un % au suivant ; null tant qu'il n'y en a pas eu deux.
+ */
+export function remainingSeconds(socs: number[], times: number[]): number | null {
+  if (socs.length === 0) return null
+  const last = socs.length - 1
+  if (socs[last] >= 100) return 0
+  const changes = socs.map((_, i) => i).filter((i) => i > 0 && socs[i] > socs[i - 1])
+  const from = changes[0]
+  const to = changes[changes.length - 1]
+  if (from == null || to == null || from === to) return null
+  const msPerPercent = (times[to] - times[from]) / (socs[to] - socs[from])
+  const realMs = (100 - socs[to]) * msPerPercent - (times[last] - times[to])
+  return simulatedSeconds(realMs / 1000)
+}
